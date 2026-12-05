@@ -29,6 +29,8 @@ try{
   await page.click('#forgeButton');check('creation is one click away',await page.$eval('#forgeDialog',e=>e.open));
   check('forge selects inherit the same custom control language',await page.$eval('#forgePreset',e=>getComputedStyle(e).appearance==='none'));
   check('creation starts with an editable generated name',await page.evaluate(()=>document.getElementById('forgeNameMode').value==='custom'&&document.getElementById('forgeCustomName').value==='实验台风 01'&&document.getElementById('forgeCustomName').getBoundingClientRect().width>0));
+  check('creation exposes per-storm sea temperature and wind shear',await page.evaluate(()=>document.getElementById('forgeSst').value==='29.5'&&document.getElementById('forgeShear').value==='9'));
+  await page.fill('#forgeSst','31');await page.fill('#forgeShear','3');
   await page.select('#forgePreset','60');await page.click('#forgeSubmit');await page.waitForFunction(()=>!document.getElementById('forgeDialog').open);
   check('created system immediately selected and listed',await page.evaluate(()=>window.typhoonLab.frame.storms.length===2&&document.getElementById('stormSwitcher').options.length===2&&Number(document.getElementById('stormSwitcher').value)===window.typhoonLab.state.selected));
   check('creation writes local history immediately',await page.evaluate(()=>window.typhoonLab.state.history.length===1&&window.typhoonLab.state.activeHistory.size===1&&document.getElementById('historyButtonCount').textContent==='1/1'));
@@ -55,15 +57,16 @@ try{
   await page.click('#libraryOfficialList .library-check input');
   await page.waitForFunction(()=>window.typhoonLab.state.activeOfficial.size===1&&window.typhoonLab.frame.storms.length===4);
   check('an official historical storm joins the same simulation frame',await page.evaluate(()=>window.typhoonLab.state.activeOfficial.size===1&&window.typhoonLab.frame.storms.length===4));
+  check('official storm stays hidden until explicitly viewed',await page.evaluate(()=>window.typhoonLab.state.visibleStorms.size===3&&!window.typhoonLab.state.visibleStorms.has('official:2022239N22150')));
   await page.click('#libraryOfficialList .library-view-button');
-  check('official storm identity is bilingual in immersive summary',await page.evaluate(()=>document.getElementById('summaryName').textContent==='轩岚诺 · HINNAMNOR'));
+  check('viewing an official storm explicitly adds it to display',await page.evaluate(()=>document.getElementById('summaryName').textContent==='轩岚诺 · HINNAMNOR'&&window.typhoonLab.state.visibleStorms.size===4&&window.typhoonLab.state.visibleStorms.has('official:2022239N22150')));
   await page.click('#stormLibraryButton');
   check('official replay keeps the naming list separate',await page.evaluate(()=>window.typhoonLab.frame.storms.some(storm=>storm.name?.en==='HINNAMNOR'&&storm.official?.season===2022&&storm.custom===false)&&window.typhoonLab.frame.storms.some(storm=>storm.name?.en==='Damrey'&&storm.custom===false)));
   check('official library is read-only and cannot delete or rename source records',await page.evaluate(()=>document.querySelector('#libraryOfficialList .library-official-row')&&!document.querySelector('#libraryOfficialList .library-name-input')&&!document.querySelector('#libraryOfficialList .library-delete-button')));
   await page.click('#libraryCurrentTab');
-  check('current experiment list includes every active system',await page.evaluate(()=>document.querySelectorAll('#libraryCurrentList .library-storm-row').length===4&&document.getElementById('stormLibraryButtonCount').textContent==='4/4'));
+  check('current experiment list includes every active system',await page.evaluate(()=>document.querySelectorAll('#libraryCurrentList .library-storm-row').length===4&&document.getElementById('stormLibraryButtonCount').textContent==='3/4'));
   await page.$eval('#libraryCurrentList input[type=checkbox]',input=>{input.click();input.dispatchEvent(new Event('change',{bubbles:true}));});
-  check('hiding one system changes map and 3D visibility without removing simulation history',await page.evaluate(()=>window.typhoonLab.frame.storms.length===4&&window.typhoonLab.map.visibleStorms===3&&window.typhoonLab.theater.systems===3&&document.getElementById('stormLibraryButtonCount').textContent==='3/4'));
+  check('hiding one system changes map and 3D visibility without removing simulation history',await page.evaluate(()=>window.typhoonLab.frame.storms.length===4&&window.typhoonLab.map.visibleStorms===2&&window.typhoonLab.theater.systems===2&&document.getElementById('stormLibraryButtonCount').textContent==='2/4'));
   await page.click('#libraryShowCurrent');
   check('only-current reduces the visible set to one system',await page.evaluate(()=>window.typhoonLab.map.visibleStorms===1&&window.typhoonLab.theater.systems===1&&document.getElementById('stormSwitcher').options.length===1));
   await page.click('#libraryShowAll');check('all restores every map system',await page.evaluate(()=>window.typhoonLab.map.visibleStorms===4&&window.typhoonLab.theater.systems===4&&document.getElementById('stormLibraryButtonCount').textContent==='4/4'));

@@ -30,6 +30,13 @@ test('cold northern cyclone becomes extratropical, retires, then dissipates',()=
   assert.ok(ex?.retired && ex.wind>0);
   assert.equal(run.frames.at(-1).storms[0].status,'dissipated');
 });
+test('each self-created storm uses its own sea temperature and wind shear',()=>{
+  const warmCalm=m.simulate?.({seeds:[{lon:150,lat:15,wind:20,sst:31,shear:2}],env:{sst:26,shear:25},hours:48});
+  const coolSheared=m.simulate?.({seeds:[{lon:150,lat:15,wind:20,sst:26,shear:25}],env:{sst:31,shear:2},hours:48});
+  assert.ok(warmCalm.frames.at(-1).storms[0].wind>coolSheared.frames.at(-1).storms[0].wind);
+  assert.equal(warmCalm.frames[1].storms[0].sst,31);
+  assert.equal(warmCalm.frames[1].storms[0].shear,2);
+});
 test('continuous land exposure weakens and dissipates a typhoon',()=>{
   const run=m.simulate?.({seeds:[{lon:115,lat:25,wind:45}],isLand:()=>true,hours:120});
   assert.ok(run); assert.ok(run.frames[12].storms[0].wind<45);
