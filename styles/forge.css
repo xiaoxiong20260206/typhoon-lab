@@ -25,6 +25,7 @@
 }
 #forgeDialog{width:min(570px,92vw);overflow-y:auto}
 #forgeDialog p{margin:14px 0;font-size:.78rem}
+.forge-grid label:nth-child(5),.forge-grid label:nth-child(6){grid-column:span 1}
 .forge-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
 .forge-grid label{display:flex;flex-direction:column;gap:7px;font-size:.75rem;color:var(--muted)}
 .forge-grid input,.forge-grid select{width:100%;min-width:0;border:1px solid #4c5b58;border-radius:5px;background:#10252b;color:var(--text);padding:10px;font:inherit}

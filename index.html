@@ -6,23 +6,23 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/base.css?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/layout.css?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/compact.css?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/forge.css?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/theater.css?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/immersive.css?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/library.css?v=3f01d7f9280e">
-  <link rel="stylesheet" href="styles/polish.css?v=3f01d7f9280e">
-  <script defer src="assets/vendor/three.min.js?v=3f01d7f9280e"></script>
-  <script type="module" src="js/app.js?v=3f01d7f9280e"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/base.css?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/layout.css?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/compact.css?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/forge.css?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/theater.css?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/immersive.css?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/library.css?v=0787fe229d01">
+  <link rel="stylesheet" href="styles/polish.css?v=0787fe229d01">
+  <script defer src="assets/vendor/three.min.js?v=0787fe229d01"></script>
+  <script type="module" src="js/app.js?v=0787fe229d01"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=3f01d7f9280e" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=0787fe229d01" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v2.9.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v2.10.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -185,6 +185,8 @@
         <label>命名方式<select id="forgeNameMode" aria-describedby="forgeNameHint"><option value="custom">我的自定义名称</option><option value="auto">官方自动命名</option></select></label>
         <label id="forgeCustomNameLabel" hidden>自定义名称<input id="forgeCustomName" type="text" maxlength="20" placeholder="例如：海棠" autocomplete="off" aria-describedby="forgeNameHint"></label>
         <label>初始风速 · m/s<input id="forgeWind" type="number" min="1" max="75" step="0.1" value="9" required></label>
+        <label>海面温度 · °C<input id="forgeSst" type="number" min="24" max="32" step="0.5" value="29.5" required></label>
+        <label>垂直风切变 · m/s<input id="forgeShear" type="number" min="0" max="30" step="1" value="9" required></label>
         <label>出生经度 · °E<input id="forgeLon" type="number" min="110" max="165" step="any" value="150" required></label>
         <label>出生纬度 · °N<input id="forgeLat" type="number" min="5" max="28" step="any" value="15" required></label>
         <label>环流规模 · 倍<input id="forgeSize" type="number" min="0.6" max="2" step="0.1" value="1.2" required></label>
@@ -192,7 +194,7 @@
       </div>
       <p id="forgeNameHint" class="forge-name-hint">已为你准备默认名称，可直接修改；自定义名称不占用官方 140 名命名表。</p>
       <p id="forgePreview" class="forge-preview" aria-live="polite"></p>
-      <p class="forge-note">自动命名按固定命名表领取；未命名就消散不占用名字，140 名用完从达维开始下一轮。命名表本身不可编辑。气压随强度估算，不与风速固定对应。</p>
+      <p class="forge-note">海温与风切变只属于这一个自建台风；北部冷空气继续使用实验台的正常背景值。自动命名按固定命名表领取；未命名就消散不占用名字，140 名用完从达维开始下一轮。气压随强度估算，不与风速固定对应。</p>
       <p id="forgeError" role="alert"></p>
       <div class="forge-actions"><button id="forgePick" type="button">在地图上选位置</button><button id="forgeSubmit" type="submit">创建这个系统 →</button></div>
     </form>

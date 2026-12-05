@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=3f01d7f9280e';
-import {summaryName} from './rules.js?v=3f01d7f9280e';
-import {makeLandTest} from './geo.js?v=3f01d7f9280e';
-import {localizeNames} from './names.js?v=3f01d7f9280e';
-import {PacificMap} from './map.js?v=3f01d7f9280e';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=3f01d7f9280e';
-import {bindForge} from './forge.js?v=3f01d7f9280e';
-import {bindStormLibrary} from './library.js?v=3f01d7f9280e';
-import {StormSound} from './sound.js?v=3f01d7f9280e';
-import {initShell} from './shell.js?v=3f01d7f9280e';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=3f01d7f9280e';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=3f01d7f9280e';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=0787fe229d01';
+import {summaryName} from './rules.js?v=0787fe229d01';
+import {makeLandTest} from './geo.js?v=0787fe229d01';
+import {localizeNames} from './names.js?v=0787fe229d01';
+import {PacificMap} from './map.js?v=0787fe229d01';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=0787fe229d01';
+import {bindForge} from './forge.js?v=0787fe229d01';
+import {bindStormLibrary} from './library.js?v=0787fe229d01';
+import {StormSound} from './sound.js?v=0787fe229d01';
+import {initShell} from './shell.js?v=0787fe229d01';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=0787fe229d01';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=0787fe229d01';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -28,6 +28,10 @@ function applySeeds(){
     const keys=new Set(state.seeds.map(seed=>seed.sourceId));
     for(const key of state.visibleStorms)if(!keys.has(key))state.visibleStorms.delete(key);
     if(!state.visibleStorms.size&&keys.size)state.visibleStorms.add(state.seeds[0].sourceId);
+  }
+  if(!state.visibleStorms){
+    state.visibleStorms=new Set(state.seeds.filter(seed=>seed.kind!=='official').map(seed=>seed.sourceId));
+    if(!state.visibleStorms.size&&state.seeds.length)state.visibleStorms.add(state.seeds[0].sourceId);
   }
 }
 function sessionSnapshot(){
@@ -64,7 +68,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=3f01d7f9280e');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=0787fe229d01');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -127,6 +131,9 @@ function selectStorm(id){
     storm=run.frames[Math.floor(state.hour)].storms.find(item=>item.id===id);
   }
   if(!storm)return;
+  if(state.visibleStorms&&!state.visibleStorms.has(storm.sourceId)){
+    state.visibleStorms.add(storm.sourceId);persist(true);
+  }
   state.selected=id;sound.cue();refresh();
 }
 function selectedSourceId(){
@@ -236,16 +243,16 @@ function setCreating(active){
   $('mapHint').textContent=active?'请点击 5°N—28°N 的西北太平洋海面':'点击系统查看 · 滚轮缩放 · 拖动调整视角';
 }
 function createAt(lon,lat,options={}){
-  const wind=options.wind??9,size=options.size??state.env.size;
+  const wind=options.wind??9,size=options.size??state.env.size,sst=options.sst??state.env.sst,shear=options.shear??state.env.shear;
   let customName=options.nameMode==='auto'?'':cleanCustomName(options.customName);
-  if(![lon,lat,wind,size].every(Number.isFinite)||lon<110||lon>165||lat<5||lat>28||wind<1||wind>75||size<.6||size>2){toast('请填写有效的海洋位置、风速与环流规模。');return false;}
+  if(![lon,lat,wind,size,sst,shear].every(Number.isFinite)||lon<110||lon>165||lat<5||lat>28||wind<1||wind>75||size<.6||size>2||sst<24||sst>32||shear<0||shear>30){toast('请填写有效的海洋位置、风速、海温与风切变。');return false;}
   if(isLand(lon,lat)){toast('系统需要在海面生成，请选择海洋位置。');return false;}
   if(options.nameMode!=='auto'){
     customName=customName||nextCustomName(state.history);
     if(isCustomNameTaken(customName,state.history)){toast('这个名称已经属于另一个自建台风，请换一个名称。');return false;}
   }
   state.hour=Math.floor(state.hour);
-  const seed={lon,lat,wind,size,scenario:options.scenario||state.scenario,bornAt:state.hour,customName:customName||undefined};
+  const seed={lon,lat,wind,size,sst,shear,scenario:options.scenario||state.scenario,bornAt:state.hour,customName:customName||undefined};
   const entry={id:`h${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`,seed,createdAt:Date.now()};
   state.history.push(entry);state.activeHistory.add(entry.id);if(state.visibleStorms)state.visibleStorms.add(entry.id);applySeeds();
   state.selected=state.seeds.length;state.playing=false;setCreating(false);rebuild();
@@ -287,7 +294,7 @@ function bind(){
     input.addEventListener('change',()=>{rebuild();toast('环境已更新：重新计算同一实验，当前回放时刻已保留。');});
   }
   document.querySelectorAll('[data-scenario]').forEach(button=>button.addEventListener('click',()=>{
-    state.scenario=button.dataset.scenario;state.activeHistory.clear();state.activeOfficial.clear();applySeeds();state.selected=1;state.hour=0;state.playing=false;setCreating(false);
+    state.scenario=button.dataset.scenario;state.activeHistory.clear();state.activeOfficial.clear();state.visibleStorms=new Set(['base']);applySeeds();state.selected=1;state.hour=0;state.playing=false;setCreating(false);
     document.querySelectorAll('[data-scenario]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});
     rebuild();persist(true);toast('已开启「'+SCENARIOS[state.scenario].title+'」实验；历史创建与官方资料保留，可重新勾选加入。');
   }));

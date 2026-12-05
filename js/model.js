@@ -1,6 +1,6 @@
-import {clamp,describe} from './rules.js?v=3f01d7f9280e';
-import {DEFAULT_NAMES} from './names.js?v=3f01d7f9280e';
-import {cleanCustomName} from './naming.js?v=3f01d7f9280e';
+import {clamp,describe} from './rules.js?v=0787fe229d01';
+import {DEFAULT_NAMES} from './names.js?v=0787fe229d01';
+import {cleanCustomName} from './naming.js?v=0787fe229d01';
 
 export const DEFAULT_ENV=Object.freeze({sst:29.5,shear:9,cold:65,size:1.2});
 export const SCENARIOS=Object.freeze({
@@ -90,6 +90,7 @@ export function simulate(options={}){
       bornAt,scenario:seed.scenario||scenario,
       lon:official?official.points[0][1]/10:clamp(seed.lon,102,172),lat:official?official.points[0][2]/10:clamp(seed.lat,3,53),
       wind:official?official.points[0][3]/10:(seed.wind??9),size:seed.size??env.size,
+      sst:official?null:(seed.sst??env.sst),shear:official?null:(seed.shear??env.shear),
       pressure:official?official.points[0][4]:Math.round(1010-0.031*(seed.wind??9)**2-((seed.size??env.size)-1)*4),
       status:'tropical',retired:false,officialCursor:0,
       onLand:false,landHours:0,exAt:null,dissipatedAt:null,peak:official?official.points[0][3]/10:(seed.wind??9),age:0,
@@ -121,8 +122,9 @@ export function simulate(options={}){
         s.status='extratropical';s.retired=true;s.exAt=hour;
         event(events,hour,s,'与北部冷空气结合，变性为温带气旋，台风停编');
       }
-      const localSST=env.sst-Math.max(0,s.lat-23)*0.30;
-      const potential=clamp(30+(localSST-26)*8-env.shear*0.65,6,72);
+      const localSST=(s.sst??env.sst)-Math.max(0,s.lat-23)*0.30;
+      const localShear=s.shear??env.shear;
+      const potential=clamp(30+(localSST-26)*8-localShear*0.65,6,72);
       if(land){s.wind-=Math.max(0.45,s.wind*0.045);s.cause='中心位于陆地：水汽供应减弱、地表摩擦增强，风暴正在衰减。';}
       else if(s.status==='extratropical'){
         s.wind-=0.24+Math.max(0,hour-s.exAt-24)*0.013;

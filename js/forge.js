@@ -1,6 +1,6 @@
-import {$} from './panels.js?v=3f01d7f9280e';
-import {describe,beaufort} from './rules.js?v=3f01d7f9280e';
-import {cleanCustomName,isCustomNameTaken,MAX_CUSTOM_NAME_LENGTH} from './naming.js?v=3f01d7f9280e';
+import {$} from './panels.js?v=0787fe229d01';
+import {describe,beaufort} from './rules.js?v=0787fe229d01';
+import {cleanCustomName,isCustomNameTaken,MAX_CUSTOM_NAME_LENGTH} from './naming.js?v=0787fe229d01';
 
 export function bindForge({create,onOpen,onPick}){
   const dialog=$('forgeDialog'),form=$('forgeForm');
@@ -16,25 +16,29 @@ export function bindForge({create,onOpen,onPick}){
   };
   const preview=()=>{
     const wind=Number($('forgeWind').value);
+    const sst=Number($('forgeSst').value),shear=Number($('forgeShear').value);
     const category=describe({wind,status:'tropical'});
     const presets={INVEST:'9',TD:'14',TS:'20',STS:'28',TY:'35',STY:'45',SuperTY:'60'};
     const custom=$('forgeNameMode').value==='custom',customName=cleanCustomName($('forgeCustomName').value);
     $('forgePreset').value=presets[category.code];
-    $('forgePreview').textContent=Number.isFinite(wind)&&wind>=1&&wind<=75
+    $('forgePreview').textContent=Number.isFinite(wind)&&wind>=1&&wind<=75&&Number.isFinite(sst)&&Number.isFinite(shear)
       ?custom
-        ?`${category.name} · ${beaufort(wind)}级 · ${wind} m/s。${customName?`名称「${customName}」将立即生效。`:`将自动使用「${nextDefaultName}」。`}`
-        :`${category.name} · ${beaufort(wind)}级 · ${wind} m/s。${wind>=17.2?'创建时按固定表命名。':'未命名，增强到热带风暴时才领取名字。'}`
+        ?`${category.name} · ${beaufort(wind)}级 · ${wind} m/s · 海温 ${sst}°C · 风切 ${shear} m/s。${customName?`名称「${customName}」将立即生效。`:`将自动使用「${nextDefaultName}」。`}`
+        :`${category.name} · ${beaufort(wind)}级 · ${wind} m/s · 海温 ${sst}°C · 风切 ${shear} m/s。${wind>=17.2?'创建时按固定表命名。':'未命名，增强到热带风暴时才领取名字。'}`
       :'请输入 1—75 m/s 的初始风速。';
   };
   $('forgeButton').addEventListener('click',()=>{
     const state=onOpen();currentState=state;api.picking=false;
-    $('forgeScenario').value=state.scenario;$('forgeSize').value=state.env.size;nextDefaultName=state.nextName||'';
+    $('forgeScenario').value=state.scenario;$('forgeSize').value=state.env.size;
+    $('forgeSst').value=state.env.sst;$('forgeShear').value=state.env.shear;nextDefaultName=state.nextName||'';
     $('forgeNameMode').value='custom';$('forgeCustomName').value=nextDefaultName;
     $('forgeTime').textContent=`在 +${Math.floor(state.hour)}h 加入新系统。此前历史不变，此后的演化重新计算。`;
     $('forgeError').textContent='';syncNameMode();preview();dialog.showModal();
   });
   $('closeForge').addEventListener('click',()=>dialog.close());
   $('forgeWind').addEventListener('input',preview);
+  $('forgeSst').addEventListener('input',preview);
+  $('forgeShear').addEventListener('input',preview);
   $('forgeCustomName').addEventListener('input',e=>{e.target.setAttribute('aria-invalid','false');preview();});
   $('forgeNameMode').addEventListener('change',()=>{syncNameMode();$('forgeError').textContent='';preview();if($('forgeNameMode').value==='custom')$('forgeCustomName').focus();});
   $('forgePreset').addEventListener('change',e=>{$('forgeWind').value=e.target.value;preview();});
@@ -48,7 +52,7 @@ export function bindForge({create,onOpen,onPick}){
     if(nameMode==='custom'&&customName&&isCustomNameTaken(customName,currentState?.history)){
       $('forgeCustomName').setAttribute('aria-invalid','true');$('forgeError').textContent='这个名称已经属于另一个自建台风，请换一个名称。';$('forgeCustomName').focus();return;
     }
-    if(create(lon,lat,{wind:Number($('forgeWind').value),size:Number($('forgeSize').value),scenario:$('forgeScenario').value,nameMode,customName})){
+    if(create(lon,lat,{wind:Number($('forgeWind').value),size:Number($('forgeSize').value),sst:Number($('forgeSst').value),shear:Number($('forgeShear').value),scenario:$('forgeScenario').value,nameMode,customName})){
       dialog.close();api.picking=false;
     }else $('forgeError').textContent='无法创建：请检查数值范围，并将出生点放在海面上。';
   });

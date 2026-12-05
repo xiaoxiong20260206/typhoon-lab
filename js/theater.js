@@ -1,6 +1,6 @@
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=3f01d7f9280e';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=3f01d7f9280e';
-import {PLACES} from './geo.js?v=3f01d7f9280e';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=0787fe229d01';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=0787fe229d01';
+import {PLACES} from './geo.js?v=0787fe229d01';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
