@@ -21,10 +21,36 @@ export function flightView(T){
     part(red,i*1.12,-.16,-.25,.45,.46,1.52,true);
     part(0x152f40,i*1.12,-.17,.34,.3,.31,.32,true);
   }
-  const sea=new T.Mesh(new T.PlaneGeometry(1200,1200,240,240),new T.MeshPhongMaterial({color:0x095467,flatShading:true,specular:0x8cebec,shininess:15}));
+  const waves={clock:{value:0},force:{value:0},haze:{value:new T.Color()}};
+  const sea=new T.Mesh(new T.PlaneGeometry(1200,1200,300,300),new T.ShaderMaterial({
+    uniforms:waves,
+    vertexShader:`
+      uniform float clock,force;
+      varying vec3 world;
+      void main(){
+        world=(modelMatrix*vec4(position,1.)).xyz;
+        world.y+=(.18+force*.6)*(sin(world.x*.38+world.z*.24-clock*2.)+.48*sin(world.z*.66+clock*3.));
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader:`
+      uniform float clock,force;
+      uniform vec3 haze;
+      varying vec3 world;
+      void main(){
+        vec2 p=world.xz;
+        float a=cos(dot(p,vec2(.38,.24))-clock*2.);
+        float b=cos(p.y*.66+clock*3.);
+        float ripple=sin(p.y*4.+3.*a+sin(p.x*2.)+clock*6.)*.12;
+        vec3 n=normalize(vec3(-.38*a+ripple,1.,-.24*a-.32*b+ripple));
+        vec3 v=normalize(cameraPosition-world);
+        float shine=pow(max(dot(reflect(-v,n),normalize(vec3(-.45,.6,-1.))),0.),46.);
+        float foam=smoothstep(.65,1.2,world.y+ripple*2.)*force;
+        vec3 c=mix(vec3(.016,.115,.17),haze*.77,pow(1.-max(0.,dot(n,v)),3.));
+        c+=vec3(.6,.82,.88)*(shine+foam*.72);
+        gl_FragColor=vec4(mix(c,haze,smoothstep(30.,230.-force*130.,length(cameraPosition-world))),1.);
+      }`
+  }));
   sea.rotation.x=-Math.PI/2;scene.add(sea);
-  const v=sea.geometry.attributes.position;
-  for(let i=0;i<v.count;i++)v.setZ(i,Math.random()*1.3);
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
   const ctx=canvas.getContext('2d');
   for(let i=0;i<120;i++){
@@ -36,7 +62,7 @@ export function flightView(T){
   const texture=new T.CanvasTexture(canvas),wall=new T.Group();scene.add(wall);
   for(let i=0;i<160;i++){
     const a=i*2.4,h=Math.random(),r=1+h*.44+Math.random()*.25;
-    const puff=new T.Sprite(new T.SpriteMaterial({fog:false,map:texture,depthWrite:false,color:new T.Color().setScalar(.18+h*.71)}));
+    const puff=new T.Sprite(new T.SpriteMaterial({fog:true,map:texture,depthWrite:false,color:new T.Color().setScalar(.18+h*.71)}));
     puff.position.set(Math.cos(a)*r,h*1.8,Math.sin(a)*r);puff.scale.setScalar(1.05);wall.add(puff);
   }
   const drops=[];
@@ -52,17 +78,20 @@ export function flightView(T){
     const scale=1/m.storm.size,x=m.x*scale,z=m.z*scale,t=reduced?0:m.time;
     const stress=Math.min(1,m.wind/55+m.rain/90);
     scene.background.setHex(m.zone==='风眼'?0x84cfee:0xb7d9e6).lerp(new T.Color(0x354559),stress);
-    scene.fog.color.copy(scene.background);scene.fog.density=.003+stress*.008;
+    scene.fog.color.copy(scene.background);scene.fog.density=.002+stress*.006;
     wall.scale.setScalar(m.radius*scale);wall.rotation.y=t*.025;
     wall.children.forEach((p,i)=>p.visible=m.eye||i%4===0);
-    sea.position.y=Math.sin(t)*.22;
+    waves.clock.value=t;waves.force.value=stress;waves.haze.value.copy(scene.background);
+    const sin=Math.sin(m.heading),cos=Math.cos(m.heading);
+    plane.rotation.order='YXZ';plane.rotation.y=m.heading;
+    plane.rotation.x=Math.sin(t*5)*stress*.035;
     plane.position.set(x,7+Math.sin(t*11)*stress*.17,z);
     plane.rotation.z=-m.bank*.29+Math.sin(t*8)*stress*.09;
     gate.position.set(0,7,m.sample?180:0);gate.visible=!m.done;
-    rain.position.set(x,-(t*16%5),z);rain.material.opacity=reduced?0:Math.min(.65,m.rain*.024);
+    rain.position.set(x,-(t*16%5),z);rain.rotation.y=m.heading;rain.material.opacity=reduced?0:Math.min(.65,m.rain*.024);
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
     const d=10/Math.min(1,camera.aspect*1.32);
-    camera.position.set(x,7+d*.29,z+d);camera.lookAt(x,7+d*.09,z);
+    camera.position.set(x,7+d*.29,z+d*cos);camera.position.x+=d*sin;camera.lookAt(x,7+d*.09,z);
     renderer.render(scene,camera);
   };
 }

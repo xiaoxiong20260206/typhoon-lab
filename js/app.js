@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=e6f3affa39c2';
-import {summaryName,displayName} from './rules.js?v=e6f3affa39c2';
-import {makeLandTest} from './geo.js?v=e6f3affa39c2';
-import {localizeNames} from './names.js?v=e6f3affa39c2';
-import {PacificMap} from './map.js?v=e6f3affa39c2';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=e6f3affa39c2';
-import {bindForge} from './forge.js?v=e6f3affa39c2';
-import {bindStormLibrary} from './library.js?v=e6f3affa39c2';
-import {StormSound} from './sound.js?v=e6f3affa39c2';
-import {initShell} from './shell.js?v=e6f3affa39c2';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=e6f3affa39c2';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=e6f3affa39c2';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=99db4522b3a5';
+import {summaryName,displayName} from './rules.js?v=99db4522b3a5';
+import {makeLandTest} from './geo.js?v=99db4522b3a5';
+import {localizeNames} from './names.js?v=99db4522b3a5';
+import {PacificMap} from './map.js?v=99db4522b3a5';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=99db4522b3a5';
+import {bindForge} from './forge.js?v=99db4522b3a5';
+import {bindStormLibrary} from './library.js?v=99db4522b3a5';
+import {StormSound} from './sound.js?v=99db4522b3a5';
+import {initShell} from './shell.js?v=99db4522b3a5';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=99db4522b3a5';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=99db4522b3a5';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -68,7 +68,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=e6f3affa39c2');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=99db4522b3a5');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -78,6 +78,20 @@ function set3D(active){
   $('renderToggle').textContent=active?'3D / 切换二维':'开启 3D';$('renderToggle').setAttribute('aria-pressed',String(active));
   $('quality').disabled=!active;document.querySelectorAll('[data-view]').forEach(b=>b.disabled=!active);refresh();
   $('cameraSelect').disabled=!active;
+}
+function drawRadar(m){
+  const c=$('flightRadar').getContext('2d'),k=79/m.home;
+  c.save();c.translate(120,120);c.fillStyle='#031f2ad9';c.fillRect(-120,-120,240,240);
+  c.strokeStyle='#76e9d488';c.lineWidth=2;
+  for(const r of [39,79,118]){
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
+  }
+  c.fillStyle='#fff';c.font='20px monospace';c.fillText('N',-6,-91);
+  c.beginPath();for(const p of m.track)c.lineTo(p.x*k,p.z*k);
+  c.strokeStyle='#6afad7';c.stroke();
+  c.fillStyle='#ffc15b';c.fillRect(-7,(m.sample?79:0)-7,14,14);
+  c.translate(m.x*k,m.z*k);c.rotate(-m.heading);
+  c.fillStyle='white';c.beginPath();c.moveTo(0,-13);c.lineTo(9,9);c.lineTo(0,5);c.lineTo(-9,9);c.fill();c.restore();
 }
 function updateGameHud(){
   const g=theater.game,m=g.m,hud=$('gameHud');
@@ -95,11 +109,12 @@ function updateGameHud(){
   const put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t;};
   put('gameName',displayName(m.storm)+' · +'+map.frame.hour+' h');
   put('gameWeather',m.zone+' · '+m.wind.toFixed(1)+' m/s · '+m.rain.toFixed(1)+' mm/h');
+  drawRadar(m);
   const ready=m.range<=m.radius*.52;
   put('gameObjective',m.done?(m.phase==='complete'?'任务完成 · 数据已带回':m.fuel?'机体受损 · 任务失败':'燃油耗尽 · 任务失败'):m.sample?'返回出发点':ready?'已就位 · 扫描采样':m.eye?'穿越眼墙 · 进入风眼':'接近风暴中心');
   const dz=m.z-(m.sample?m.home:0);
   const arrow='↑↗→↘↓↙←↖'[(Math.round(Math.atan2(-m.x,dz)*4/Math.PI)+8)%8];
-  put('gameRange',m.done?'飞行 '+Math.round(m.time)+' 秒':arrow+' '+Math.round(m.range)+' km');
+  put('gameRange',m.done?'峰值 '+m.peak.toFixed(1)+(m.sample?' · 采样 '+m.sample.wind.toFixed(1):'')+' m/s':arrow+' '+Math.round(m.range)+' km');
   put('gameResources','燃油 '+Math.ceil(m.fuel)+'% · 机体 '+Math.ceil(m.hull)+'%');
   $('gameScan').disabled=!m.done&&(!!m.sample||!ready);
   put('gameScan',m.done?'重飞':m.sample?'已采样':'扫描');
