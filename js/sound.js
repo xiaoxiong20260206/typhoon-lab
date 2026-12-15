@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=353820ef7359';
+import {soundMix} from './scene-math.js?v=e87dc013d9c6';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -31,6 +31,13 @@ export class StormSound{
     const mix=soundMix(storm,view),now=this.ctx.currentTime;
     for(const key of ['wind','rain','bass'])this.channels[key].gain.gain.setTargetAtTime(playing&&this.enabled?mix[key]:0,now,.35);
     this.channels.wind.filter.frequency.setTargetAtTime(450+(storm?.wind||0)*22,now,.5);
+  }
+  thunder(){
+    if(!this.enabled||document.hidden)return;
+    const c=this.ctx,o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
+    o.frequency.value=92;o.frequency.exponentialRampToValueAtTime(29,t+1.6);
+    g.gain.value=.32;g.gain.exponentialRampToValueAtTime(.001,t+1.7);
+    o.connect(g);g.connect(this.master);o.start();o.stop(t+1.8);
   }
   cue(kind='select'){
     if(!this.enabled||!this.ctx||document.hidden)return;

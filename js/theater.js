@@ -1,7 +1,8 @@
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=353820ef7359';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=353820ef7359';
-import {PLACES} from './geo.js?v=353820ef7359';
-import {StormGame} from './game.js?v=353820ef7359';
+import {model} from './world.js?v=e87dc013d9c6';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=e87dc013d9c6';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=e87dc013d9c6';
+import {PLACES} from './geo.js?v=e87dc013d9c6';
+import {StormGame} from './game.js?v=e87dc013d9c6';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -23,6 +24,9 @@ export class StormTheater{
     this.storms=new Map();this.overlays=new T.Group();this.scene.add(this.overlays);
     this.lines=new Map();this.cloudBuilds=0;this.overlayAllocations=0;this.labelPasses=0;this.labelClock=0;this.introAge=0;this.cameraGoal=new T.Vector3();
     this.raycaster=new T.Raycaster();this.pointer=new T.Vector2();this.buildWorld(polygons);
+    this.satellite=model(T,map.models.sat);
+    this.satellite.scale.setScalar(.49);this.satellite.rotation.set(.5,.3,-.35);
+    this.scene.add(this.satellite);
     this.game=new StormGame(this,map,message=>this.onGameMessage?.(message));
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(canvas);this.resize();
     this.labels=document.getElementById('sceneLabels');this.bind();
@@ -52,7 +56,7 @@ export class StormTheater{
     for(let i=0;i<9000;i++){ctx.fillStyle=i%4?'#f1f2dd0d':'#061b1322';ctx.beginPath();ctx.ellipse(rng()*canvas.width,rng()*canvas.height,1+rng()*8,1+rng()*3,-.7,0,TAU);ctx.fill();}ctx.restore();
     const texture=new T.CanvasTexture(canvas);texture.encoding=T.sRGBEncoding;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
     const globe=this.geometry();
-    const land=new T.Mesh(globe,new T.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.08,roughness:.88,metalness:0,side:T.FrontSide}));land.scale.setScalar(1.002);this.scene.add(land);
+    const land=new T.Mesh(globe,new T.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.08,bumpMap:texture,bumpScale:.18,roughness:.88,metalness:0,side:T.FrontSide}));land.scale.setScalar(1.002);this.scene.add(land);
     this.water=new T.Mesh(globe,new T.ShaderMaterial({uniforms:{time:{value:0}},vertexShader:`varying vec3 vP; varying vec3 vN; void main(){vP=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
       uniform float time;varying vec3 vP;varying vec3 vN;
       void main(){
@@ -94,7 +98,7 @@ export class StormTheater{
   }
   setActive(active){this.active=active&&!this.failed;this.canvas.hidden=!this.active;this.labels.hidden=!this.active;if(this.active){this.resize();this.sync(true);}}
   setMode(mode){this.mode=mode;this.distance=1;this.yaw=0;this.pitch=mode==='eye'?.64:mode==='overview'?.18:.82;this.dirty=true;document.getElementById('cameraSelect').value=mode;document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===mode);b.setAttribute('aria-pressed',String(b.dataset.view===mode));});this.sync(true);}
-  enterGame(){return this.game.enter();}
+  enterGame(mode){return this.game.enter(mode);}
   exitGame(){this.game.exit();this.dirty=true;}
   zoom(factor){this.distance=clamp(this.distance*factor,.45,2.6);this.dirty=true;}
   setQuality(value){this.quality=value;this.ratio=value==='low'?1:Math.min(devicePixelRatio,value==='high'?2:1.6);this.resize();this.sync(true);}
@@ -219,6 +223,9 @@ export class StormTheater{
     if(side.lengthSq()<1e-5)side.set(1,0,0);side.normalize();const north=new T.Vector3().crossVectors(radial,side).normalize();
     const tangent=north.multiplyScalar(Math.cos(yaw)).add(side.multiplyScalar(Math.sin(yaw)));
     const desired=this.cameraGoal.copy(p).add(radial.multiplyScalar(Math.cos(pitch)*dist)).add(tangent.multiplyScalar(Math.sin(pitch)*dist));
+    this.satellite.visible=this.mode==='overview';
+    const orbitPoint=surfacePoint(112+7*Math.sin(this.visualTime*.15),32,9);
+    this.satellite.position.copy(orbitPoint);
     const moving=this.camera.position.distanceTo(desired)>.015||this.target.distanceTo(this.desiredTarget)>.015;
     const k=reduced||!this.initialized?1:1-Math.exp(-dt*5);this.camera.position.lerp(desired,k);this.target.lerp(this.desiredTarget,k);this.camera.lookAt(this.target);this.initialized=true;
     if(playing&&!reduced){this.visualTime+=dt;this.water.material.uniforms.time.value=this.visualTime;for(const item of this.storms.values()){const spin=this.visualTime*(.015+item.storm.wind*.0006);item.spinQuaternion.setFromAxisAngle(new T.Vector3(0,1,0),spin);item.group.quaternion.copy(item.baseQuaternion).multiply(item.spinQuaternion);item.sheet.rotation.y=-spin*.10;item.cloud.rotation.y=spin*.08;}}

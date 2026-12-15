@@ -1,5 +1,7 @@
+import {model} from './world.js?v=e87dc013d9c6';
+import {sky,cockpit} from './sky.js?v=e87dc013d9c6';
 // Reuse the globe's WebGL context, not its exaggerated globe-scale clouds.
-export function flightView(T){
+export function flightView(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
   scene.background=new T.Color();scene.fog=new T.FogExp2(0x7893a0,.01);
   scene.add(new T.HemisphereLight(0xfff6e3,0x47748b,1.3));
@@ -21,6 +23,8 @@ export function flightView(T){
     part(red,i*1.12,-.16,-.25,.45,.46,1.52,true);
     part(0x152f40,i*1.12,-.17,.34,.3,.31,.32,true);
   }
+  if(models.plane){plane.clear();plane.add(model(T,models.plane));}
+  const atmosphere=sky(T,scene,models);
   const water={clock:{value:0},storm:{value:0}};
   const sea=new T.Mesh(new T.PlaneGeometry(1300,1300,220,220),new T.ShaderMaterial({
     uniforms:water,
@@ -89,13 +93,20 @@ export function flightView(T){
     const fog=m.zone==='眼墙'?1:.17;
     scene.fog.density+=stress*fog*.05;
     wall.children.forEach(p=>p.material.opacity=.68);
-    plane.position.set(x,7+Math.sin(t*11)*stress*.17,z);
+    plane.position.set(x,m.alt+Math.sin(t*11)*stress*.17,z);
     plane.rotation.z=-m.bank*.29+Math.sin(t*8)*stress*.09;
-    gate.position.set(0,7,m.sample?180:0);gate.visible=!m.done;
-    rain.position.set(x,-(t*16%5),z);rain.material.opacity=reduced?0:Math.min(.65,m.rain*.024);
+    gate.position.set(0,7,m.sample?180:m.targetZ*scale);gate.visible=!m.free&&!m.done;
+    rain.position.set(x,m.alt-7-(t*16%5),z);rain.material.opacity=reduced?0:Math.min(.65,m.rain*.024);
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
     const d=10/Math.min(1,camera.aspect*1.32);
-    camera.position.set(x+Math.sin(m.yaw)*d,7+d*.29,z+Math.cos(m.yaw)*d);camera.lookAt(x,7+d*.09,z);
+    camera.position.set(x+Math.sin(m.yaw)*d,m.alt+d*.29,z+Math.cos(m.yaw)*d);camera.lookAt(x,m.alt+d*.09,z);
+    plane.visible=!m.cockpit;
+    if(m.cockpit){
+      camera.position.set(x,m.alt,z);
+      camera.lookAt(x-Math.sin(m.yaw),m.alt-.13,z-Math.cos(m.yaw));
+      camera.rotateZ(-m.bank*.17);
+    }
+    atmosphere(m,t);cockpit(m,t);
     renderer.render(scene,camera);
   };
 }

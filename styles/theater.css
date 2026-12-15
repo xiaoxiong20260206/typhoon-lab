@@ -59,3 +59,19 @@ body.game-active #mapStage{position:fixed;inset:0;width:100%;height:100dvh;min-h
 @media(max-height:500px){.flight-route{top:4px}}
 #gameHud #radar{position:absolute;top:30%;left:12px;width:112px;height:112px;border-radius:50%;background:#031925ca;border:1px solid #addad7aa}
 @media(max-width:600px),(max-height:500px){#gameHud #radar{width:74px;height:74px;left:6px;top:26%}}
+body.immersive #freeFly{position:absolute;display:flex;align-items:center;justify-content:center;right:24px;bottom:26px;min-height:46px;padding:0 20px;background:linear-gradient(#a2ffdc,#54d7c5);color:#002f32;border-radius:7px;box-shadow:0 4px #267b78,0 12px 20px #02182588;font-weight:bold;z-index:5;text-decoration:none}
+body.immersive #stormSummary,body.immersive #sceneActions{box-shadow:inset 0 1px #aee4ff55,0 5px 0 #061925,0 20px 36px #0006;backdrop-filter:blur(12px)}
+#glass{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#gameHud{isolation:isolate}
+#deck,#sortie{position:absolute;right:12px;top:30%}
+#deck{display:grid;grid-template-columns:auto auto;top:calc(30% + 50px)}
+#sortie{background-color:#072435;color:white;min-height:44px;font-size:16px}
+@media(max-width:800px){
+body.immersive #freeFly{bottom:auto;top:155px;right:14px;padding:0 12px}
+#deck{grid-template-columns:auto;top:calc(24% + 50px)}
+#sortie{top:24%;max-width:115px}
+}
+@media(max-height:530px){#deck{display:flex;top:40%}}
+@media(min-width:801px){body.immersive #freeFly{bottom:108px}}
+@media(max-width:800px){body.immersive .map-legend{display:none}}
+body.game-active #mapStage #freeFly{display:none!important}

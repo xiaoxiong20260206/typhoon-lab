@@ -1,6 +1,6 @@
-import {clamp,describe} from './rules.js?v=353820ef7359';
-import {DEFAULT_NAMES} from './names.js?v=353820ef7359';
-import {cleanCustomName} from './naming.js?v=353820ef7359';
+import {clamp,describe} from './rules.js?v=e87dc013d9c6';
+import {DEFAULT_NAMES} from './names.js?v=e87dc013d9c6';
+import {cleanCustomName} from './naming.js?v=e87dc013d9c6';
 
 export const DEFAULT_ENV=Object.freeze({sst:29.5,shear:9,cold:65,size:1.2});
 export const SCENARIOS=Object.freeze({
@@ -146,6 +146,30 @@ export function simulate(options={}){
         s.wind=0;s.status='dissipated';s.dissipatedAt=hour;s.pressure=1010;
         s.cause='环流已消散，残余云系逐渐散去。可以回放或开始新实验。';
         event(events,hour,s,'环流消散，风雨影响结束');
+      }
+    }
+    // Educational two-vortex approximation, never move historical tracks.
+    if(options.pair){
+      const live=storms.filter(s=>!s.official&&s.bornAt<hour&&s.status==='tropical'&&s.wind>=10.8);
+      const used=new Set();
+      for(const a of live)for(const b of live){
+        if(a.id>=b.id||used.has(a)||used.has(b))continue;
+        const cos=Math.cos((a.lat+b.lat)*Math.PI/360);
+        const x=(b.lon-a.lon)*cos,y=b.lat-a.lat,d=Math.hypot(x,y)*111.2;
+        if(d>1100)continue;
+        used.add(a);used.add(b);
+        if(d<90){
+          const [keep,lost]=a.wind>=b.wind?[a,b]:[b,a];
+          keep.size=Math.min(2,Math.hypot(keep.size,lost.size*.6));
+          Object.assign(lost,{status:'dissipated',dissipatedAt:hour,mergedInto:keep.id,wind:0,pressure:1010,cause:'合并到 #'+keep.id});
+          event(events,hour,keep,'双台风合并：吸收 #'+lost.id);continue;
+        }
+        const k=(1-d/1100)*.045;
+        for(const [s,f] of [[a,1],[b,-1]]){
+          s.lon=clamp(s.lon+f*k*(y+x*.32)/cos,102,172);
+          s.lat=clamp(s.lat+f*k*(-x+y*.32),3,53);
+          s.onLand=isLand(s.lon,s.lat);
+        }
       }
     }
     frames.push({hour,storms:structuredClone(storms.filter(s=>s.bornAt<=hour))});
