@@ -57,5 +57,5 @@ body.game-active #mapStage{position:fixed;inset:0;width:100%;height:100dvh;min-h
 #gameRange{color:#ffd18a;font-weight:bold}
 @media(max-width:760px){body.immersive #sceneActions{flex-wrap:wrap;justify-content:center}#gameHud header,#gameHud footer{padding:8px}#gameHud{font-size:12px!important}}
 @media(max-height:500px){.flight-route{top:4px}}
-#gameHud #flightRadar{position:absolute;left:14px;top:22%;width:116px;height:116px;border-radius:50%;pointer-events:none}
-@media(max-width:600px),(max-height:500px){#gameHud #flightRadar{width:76px;height:76px;top:26%;left:6px}}
+#gameHud #radar{position:absolute;top:30%;left:12px;width:112px;height:112px;border-radius:50%;background:#031925ca;border:1px solid #addad7aa}
+@media(max-width:600px),(max-height:500px){#gameHud #radar{width:74px;height:74px;left:6px;top:26%}}
