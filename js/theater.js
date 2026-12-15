@@ -1,8 +1,8 @@
-import {model} from './world.js?v=e87dc013d9c6';
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=e87dc013d9c6';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=e87dc013d9c6';
-import {PLACES} from './geo.js?v=e87dc013d9c6';
-import {StormGame} from './game.js?v=e87dc013d9c6';
+import {model} from './world.js?v=bf1afbb08270';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=bf1afbb08270';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=bf1afbb08270';
+import {PLACES} from './geo.js?v=bf1afbb08270';
+import {StormGame} from './game.js?v=bf1afbb08270';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -55,6 +55,15 @@ export class StormTheater{
     }
     for(let i=0;i<9000;i++){ctx.fillStyle=i%4?'#f1f2dd0d':'#061b1322';ctx.beginPath();ctx.ellipse(rng()*canvas.width,rng()*canvas.height,1+rng()*8,1+rng()*3,-.7,0,TAU);ctx.fill();}ctx.restore();
     const texture=new T.CanvasTexture(canvas);texture.encoding=T.sRGBEncoding;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
+    if(this.map.models.relief){
+      const img=new Image();
+      img.onload=()=>{
+        ctx.save();ctx.globalCompositeOperation='source-atop';
+        ctx.filter='saturate(1.38) contrast(1.14)';ctx.drawImage(img,0,0,4096,2048);ctx.restore();
+        texture.needsUpdate=true;this.dirty=true;
+      };
+      img.src=this.map.models.relief;
+    }
     const globe=this.geometry();
     const land=new T.Mesh(globe,new T.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.08,bumpMap:texture,bumpScale:.18,roughness:.88,metalness:0,side:T.FrontSide}));land.scale.setScalar(1.002);this.scene.add(land);
     this.water=new T.Mesh(globe,new T.ShaderMaterial({uniforms:{time:{value:0}},vertexShader:`varying vec3 vP; varying vec3 vN; void main(){vP=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
@@ -103,7 +112,7 @@ export class StormTheater{
   zoom(factor){this.distance=clamp(this.distance*factor,.45,2.6);this.dirty=true;}
   setQuality(value){this.quality=value;this.ratio=value==='low'?1:Math.min(devicePixelRatio,value==='high'?2:1.6);this.resize();this.sync(true);}
   makeStorm(s,detail){
-    const T=this.T,group=new T.Group(),profile=cloudProfile(s),rng=seeded(s.id*1307+Math.floor(s.wind/9)),n=detail.particles;this.cloudBuilds++;
+    const T=this.T,group=new T.Group(),profile=cloudProfile(s),rng=seeded(s.id*1307),n=detail.particles;this.cloudBuilds++;
     if(!this.puffMap){
       const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d'),img=ctx.createImageData(128,128);
       for(let y=0;y<128;y++)for(let x=0;x<128;x++){
@@ -147,11 +156,20 @@ export class StormTheater{
       const px=(x+8)/16*512,pz=(z+8)/16*512,rad=(scale*2+.18)*32;
       const g=paint.createRadialGradient(px,pz,0,px,pz,rad);g.addColorStop(0,'rgba(212,224,230,.8)');g.addColorStop(.45,'rgba(164,186,200,.46)');g.addColorStop(1,'rgba(129,160,178,0)');paint.fillStyle=g;paint.fillRect(px-rad,pz-rad,rad*2,rad*2);
     }
+    if(s.wind>=17.2&&!profile.extra){
+      for(let i=0;i<5100;i++){
+        const u=rng(),a=(i%3)*TAU/3+Math.log(1+u*5)*2.8+(rng()-.5)*.8;
+        const r=eyerm+.24+u*5.6+rng()*.63;
+        const shade=155+95*rng();
+        paint.fillStyle='rgba('+shade+','+(shade+3)+',255,'+(.43*(1-u))+')';
+        paint.beginPath();paint.ellipse(256+32*r*Math.cos(a),256+32*r*Math.sin(a),4+rng()*10,2+rng()*5,a+1.18,0,TAU);paint.fill();
+      }
+    }
     if(profile.eye){paint.globalCompositeOperation='destination-out';paint.beginPath();paint.arc(256,256,eyerm*32,0,TAU);paint.fillStyle='#000';paint.fill();}
     const cloudTexture=new T.CanvasTexture(tex);cloudTexture.encoding=T.sRGBEncoding;
     const sheetGeo=new T.RingGeometry(.01,8,detail.segments*2,detail.segments);sheetGeo.rotateX(-Math.PI/2);const v=sheetGeo.attributes.position;
     for(let i=0;i<v.count;i++){const x=v.getX(i),z=v.getZ(i),r=Math.hypot(x,z),a=Math.atan2(z,x);v.setY(i,.25+(profile.extra?.25:.7)*Math.exp(-((r-eyerm-.5)**2)/1.4)+.035*Math.sin(a*5+r*3)*Math.sin(z*2));}sheetGeo.computeVertexNormals();
-    const sheet=new T.Mesh(sheetGeo,new T.MeshStandardMaterial({map:cloudTexture,color:'#b6ccd5',transparent:true,opacity:profile.opacity*.86,depthWrite:false,side:T.DoubleSide,roughness:1}));
+    const sheet=new T.Mesh(sheetGeo,new T.MeshStandardMaterial({map:cloudTexture,color:'#ffffff',transparent:true,opacity:profile.opacity*.86,depthWrite:false,side:T.DoubleSide,roughness:1}));
     sheet.renderOrder=1;cloud.renderOrder=2;
     group.add(sheet,cloud);group.scale.set(s.size,s.size,s.size);this.scene.add(group);
     const normal=vec(T,surfacePoint(s.lon,s.lat)).normalize(),baseQuaternion=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),normal);

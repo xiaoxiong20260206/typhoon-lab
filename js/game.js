@@ -1,10 +1,11 @@
-import {clamp,weatherAt,eyeRadius,asymmetry} from './rules.js?v=e87dc013d9c6';
-import {flightView} from './flight.js?v=e87dc013d9c6';
+import {clamp,weatherAt,eyeRadius,asymmetry} from './rules.js?v=bf1afbb08270';
+import {flightView} from './flight.js?v=bf1afbb08270';
 
 // Local east/south offsets in km; travel time is compressed for play.
 export class Mission {
   constructor(s,mode='survey'){
     this.mode=mode;this.free=mode==='free';this.alt=7;this.throttle=9;
+    this.samples=[];this.score=0;
     this.targetZ=mode==='rescue'?85*s.size:0;
     this.limit=mode==='history'?40:Infinity;
     this.cockpit=false;this.paused=false;
@@ -18,6 +19,15 @@ export class Mission {
     this.update(0,new Set());
   }
   scan(){
+    if(this.free&&!this.paused){
+      if(this.samples.length===3){this.samples=[];this.score=0;return;}
+      if(this.canDrop){
+        this.samples.push({x:this.x,z:this.z,wind:this.wind,rain:this.rain});
+        this.score+=Math.round(100+this.accuracy*100);
+        this.canDrop=false;
+      }
+      return;
+    }
     if(!this.free&&!this.paused&&this.phase==='approach'&&this.range<=this.radius*.52){
       this.sample={wind:this.wind,rain:this.rain};
       this.phase='return';this.range=Math.hypot(this.x,this.home-this.z);
@@ -35,7 +45,7 @@ export class Mission {
     }
     const boost=keys.has('ShiftLeft'),speed=(boost?26:this.free?this.throttle:14)*s.size/Math.max(1,Math.hypot(dx,dz));
     const response=1-Math.exp(-dt*5);
-    const gust=(this.wind||0)*(.004+.003*Math.sin(this.time*2.4));
+    const gust=(this.free?3:1)*(this.wind||0)*(.004+.003*Math.sin(this.time*2.4));
     const radius=Math.max(1,Math.hypot(this.x,this.z));
     this.drift=gust*this.z/radius;
     this.vx+=(dx*speed+this.drift*s.size-this.vx)*response;
@@ -53,6 +63,14 @@ export class Mission {
     this.range=Math.hypot(this.x,this.z-(this.sample?this.home:this.targetZ));
     if(!this.free)this.bank=clamp(delta,-1,1);this.peak=Math.max(this.peak,wind);
     if(this.free){
+      const stage=this.samples.length;
+      const target=[this.radius+91*s.size,this.radius,0][stage]??0;
+      const margin=[39*s.size,this.radius*.39,this.radius*.52][stage]||1;
+      this.targetRadius=target;
+      this.deviation=r-target;
+      this.accuracy=1-Math.abs(this.deviation)/margin;
+      this.canDrop=stage<3&&this.accuracy>=0&&speed<=12*s.size;
+      this.zoneGoal=['雨带',this.eye?'眼墙':'强风带',this.eye?'风眼':'核心区'][stage];
       if(Math.abs(this.x)>=this.home||this.z<=-this.home||this.z>=this.home*1.4){
         this.yaw=Math.atan2(this.x,this.z);this.vx=this.vz=0;
         this.x*=.98;this.z*=.98;

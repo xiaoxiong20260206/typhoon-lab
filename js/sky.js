@@ -1,4 +1,4 @@
-import {model} from './world.js?v=e87dc013d9c6';
+import {model} from './world.js?v=bf1afbb08270';
 
 export function sky(T,scene,models){
  const island=model(T,models.island),boat=model(T,models.boat);

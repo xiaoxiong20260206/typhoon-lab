@@ -1,5 +1,5 @@
-import {model} from './world.js?v=e87dc013d9c6';
-import {sky,cockpit} from './sky.js?v=e87dc013d9c6';
+import {model} from './world.js?v=bf1afbb08270';
+import {sky,cockpit} from './sky.js?v=bf1afbb08270';
 // Reuse the globe's WebGL context, not its exaggerated globe-scale clouds.
 export function flightView(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
@@ -50,10 +50,16 @@ export function flightView(T,models){
       vec2 q=p.xy*.19;
       q+=.56*sin(q.yx*1.36+clock*.23)+.25*sin(q*2.1);
       float a=wave(q),b=wave(q+vec2(.14,.07));
-      float light=clamp(.36+(a-b)*.7+p.z*.14,0.,1.);
-      vec3 c=mix(vec3(.012,.075,.13),vec3(.15,.48,.55),light);
-      c+=vec3(.58,.68,.7)*smoothstep(.43,.82,a+.29*p.z)*(.28+storm);
-      gl_FragColor=vec4(mix(c,vec3(.39,.52,.59),smoothstep(12.,84.,d)),1.);
+      vec3 V=normalize(cameraPosition-vec3(p.x,p.z,-p.y));
+      float slope=wave(q+vec2(-.06,.14))-a;
+      vec3 N=normalize(vec3((a-b),1.,slope)*vec3(.33+storm,.78,.33+storm));
+      float fres=pow(1.-max(0.,dot(N,V)),4.);
+      vec3 sky=mix(vec3(.66,.8,.88),vec3(.25,.33,.39),storm);
+      vec3 c=mix(vec3(.015,.095,.14),vec3(.05,.31,.32),clamp(.36+.24*p.z+a*.22,0.,1.));
+      c=mix(c,sky,.12+.63*fres);
+      c+=vec3(.9,.9,.83)*pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.3,.46,-.8)))),64.)*(1.-storm*.6);
+      c=mix(c,vec3(.72,.82,.86),smoothstep(.47,.95,a+.37*p.z)*storm);
+      gl_FragColor=vec4(mix(c,sky,smoothstep(15.,125.,d)),1.);
     }`
   }));
   sea.rotation.x=-Math.PI/2;scene.add(sea);
