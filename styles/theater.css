@@ -75,3 +75,7 @@ body.immersive #freeFly{bottom:auto;top:155px;right:14px;padding:0 12px}
 @media(min-width:801px){body.immersive #freeFly{bottom:108px}}
 @media(max-width:800px){body.immersive .map-legend{display:none}}
 body.game-active #mapStage #freeFly{display:none!important}
+#flightStick{width:116px;height:116px;border:1px solid #a0d7df99;border-radius:50%;display:grid;place-items:center;touch-action:none;cursor:grab;background:linear-gradient(90deg,transparent 49%,#87babc55 50%,transparent 51%),linear-gradient(transparent 49%,#87babc55 50%,transparent 51%),#071c2dac;box-shadow:inset 0 0 0 7px #081d2c99}
+#flightStick i{width:44px;height:44px;border-radius:50%;border:2px solid #93e5dc;background:#205967;box-shadow:0 4px 9px #00121b99;pointer-events:none}
+#flightStick:active i{background:#6fc9bf}
+@media(max-height:500px){#flightStick{width:100px;height:100px}}

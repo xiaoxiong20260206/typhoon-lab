@@ -1,5 +1,5 @@
-import {clamp,weatherAt,eyeRadius,asymmetry} from './rules.js?v=bf1afbb08270';
-import {flightView} from './flight.js?v=bf1afbb08270';
+import {clamp,weatherAt,eyeRadius,asymmetry} from './rules.js?v=88c985405392';
+import {flightView} from './flight.js?v=88c985405392';
 
 // Local east/south offsets in km; travel time is compressed for play.
 export class Mission {
@@ -33,15 +33,18 @@ export class Mission {
       this.phase='return';this.range=Math.hypot(this.x,this.home-this.z);
     }
   }
-  update(dt,keys){
+  update(dt,keys,stick={x:0,y:0}){
     if(this.done||this.paused)return;
     const s=this.storm,axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
     this.alt=clamp(this.alt+axis('KeyR','KeyF')*dt*6,2,36);
     let dx=axis('KeyD','KeyA'),dz=axis('KeyS','KeyW');
+    dx=clamp(dx+stick.x,-1,1);dz=clamp(dz+stick.y,-1,1);
     if(this.free){
-      this.yaw+=dx*dt*1.35;
-      this.throttle=clamp(this.throttle-dz*dt*9,0,26);
-      this.bank=dx;dx=-Math.sin(this.yaw);dz=-Math.cos(this.yaw);
+      this.bank=(this.bank||0)+(dx-(this.bank||0))*(1-Math.exp(-dt*(dx?8:16)));
+      this.yaw-=this.bank*dt*1.26;
+      const cruise=9-dz*(dz>0?8:10);
+      this.throttle+=(cruise-this.throttle)*(1-Math.exp(-dt*5));
+      dx=-Math.sin(this.yaw);dz=-Math.cos(this.yaw);
     }
     const boost=keys.has('ShiftLeft'),speed=(boost?26:this.free?this.throttle:14)*s.size/Math.max(1,Math.hypot(dx,dz));
     const response=1-Math.exp(-dt*5);
@@ -94,12 +97,34 @@ export class StormGame {
       if(e.code==='Escape'){this.exit();return;}
       if(e.code==='KeyC'&&!e.repeat)this.m.cockpit=!this.m.cockpit;
       if(e.code==='KeyP'&&!e.repeat)this.m.paused=!this.m.paused;
-      if(e.code==='KeyE'){this.scan();return;}
+      if(e.code==='KeyE'){if(!e.repeat)this.scan();return;}
+      if(e.target.tagName==='SELECT')return;
       const key=aliases[e.code]||e.code;
       if(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyF','ShiftLeft'].includes(key)){e.preventDefault();this.keys.add(key);}
     });
     window.addEventListener('keyup',e=>this.keys.delete(aliases[e.code]||e.code));
-    window.addEventListener('blur',()=>this.keys.clear());
+    const pad=document.getElementById('flightStick');
+    let pointer=null;
+    this.resetStick=()=>{
+      pointer=null;this.stick={x:0,y:0};pad.firstChild.style.transform='';
+    };
+    this.resetStick();
+    const move=e=>{
+      if(e.pointerId!==pointer)return;
+      const b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;
+      const d=Math.hypot(x,y)||1,k=clamp((d-5)/(b.width*.32-5),0,1)/d;
+      this.stick={x:x*k,y:y*k};
+      pad.firstChild.style.transform='translate('+x*k*35+'px,'+y*k*35+'px)';
+    };
+    pad.onpointerdown=e=>{
+      if(pointer!==null)return;
+      pointer=e.pointerId;pad.setPointerCapture(pointer);move(e);
+    };
+    pad.onpointermove=move;
+    pad.onpointerup=pad.onlostpointercapture=pad.onpointercancel=e=>{
+      if(e.pointerId===pointer)this.resetStick();
+    };
+    window.addEventListener('blur',()=>{this.keys.clear();this.resetStick();});
     for(const b of document.querySelectorAll('[data-flight]')){
       b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.keys.add(b.dataset.flight);};
       b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>this.keys.delete(b.dataset.flight);
@@ -109,16 +134,16 @@ export class StormGame {
     const s=this.map.frame.storms.find(s=>s.id===this.map.selected);
     if(!s||s.status==='dissipated'||!s.wind)return false;
     this.view??=flightView(this.theater.T,this.map.models);
-    this.m=new Mission(s,mode);this.active=true;this.keys.clear();this.notify();return true;
+    this.m=new Mission(s,mode);this.active=true;this.keys.clear();this.resetStick();this.notify();return true;
   }
   exit(){
     if(!this.active)return;
-    this.keys.clear();this.active=false;this.theater.dirty=true;this.notify();
+    this.keys.clear();this.resetStick();this.active=false;this.theater.dirty=true;this.notify();
     if(!this.theater.renderer.getContext().isContextLost()){this.theater.resize();this.theater.update(0,false,true);}
   }
   scan(){if(this.active){this.m.scan();this.notify();}}
   update(dt,reduced){
-    this.m.update(dt,this.keys);
+    this.m.update(dt,this.keys,this.stick);
     this.view(this.theater.renderer,this.m,reduced);
     this.notify();
   }

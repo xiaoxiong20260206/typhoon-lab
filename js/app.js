@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=bf1afbb08270';
-import {summaryName,displayName,asymmetry} from './rules.js?v=bf1afbb08270';
-import {makeLandTest} from './geo.js?v=bf1afbb08270';
-import {localizeNames} from './names.js?v=bf1afbb08270';
-import {PacificMap} from './map.js?v=bf1afbb08270';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=bf1afbb08270';
-import {bindForge} from './forge.js?v=bf1afbb08270';
-import {bindStormLibrary} from './library.js?v=bf1afbb08270';
-import {StormSound} from './sound.js?v=bf1afbb08270';
-import {initShell} from './shell.js?v=bf1afbb08270';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=bf1afbb08270';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=bf1afbb08270';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=88c985405392';
+import {summaryName,displayName,asymmetry} from './rules.js?v=88c985405392';
+import {makeLandTest} from './geo.js?v=88c985405392';
+import {localizeNames} from './names.js?v=88c985405392';
+import {PacificMap} from './map.js?v=88c985405392';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=88c985405392';
+import {bindForge} from './forge.js?v=88c985405392';
+import {bindStormLibrary} from './library.js?v=88c985405392';
+import {StormSound} from './sound.js?v=88c985405392';
+import {initShell} from './shell.js?v=88c985405392';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=88c985405392';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=88c985405392';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -69,7 +69,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=bf1afbb08270');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=88c985405392');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){

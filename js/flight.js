@@ -1,5 +1,5 @@
-import {model} from './world.js?v=bf1afbb08270';
-import {sky,cockpit} from './sky.js?v=bf1afbb08270';
+import {model} from './world.js?v=88c985405392';
+import {sky,cockpit} from './sky.js?v=88c985405392';
 // Reuse the globe's WebGL context, not its exaggerated globe-scale clouds.
 export function flightView(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
@@ -25,14 +25,17 @@ export function flightView(T,models){
   }
   if(models.plane){plane.clear();plane.add(model(T,models.plane));}
   const atmosphere=sky(T,scene,models);
-  const water={clock:{value:0},storm:{value:0}};
-  const sea=new T.Mesh(new T.PlaneGeometry(1300,1300,220,220),new T.ShaderMaterial({
+  const water={origin:{value:new T.Vector2()},clock:{value:0},storm:{value:0}};
+  const sea=new T.Mesh(new T.PlaneGeometry(1300,1300,256,256),new T.ShaderMaterial({
     uniforms:water,
-    vertexShader:`uniform float clock,storm;
+    vertexShader:`uniform vec2 origin;uniform float clock,storm;
     varying vec3 p;
     void main(){
-      p=position;
+      vec2 q=position.xy/650.;
+      p=vec3(origin+q*(26.+624.*q*q),0.);
       p.z=(.24+.65*storm)*(sin(p.x*.29+clock*1.8)+.6*sin(p.y*.45+p.x*.11-clock*2.3));
+      float crest=sin(dot(p.xy,vec2(.71,.57))+clock*2.7);
+      p.z+=storm*(.22*crest+.14*sin(dot(p.xy,vec2(-.94,1.2))+clock*3.2)+.18*p.z*p.z);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
     fragmentShader:`uniform float clock,storm;
@@ -52,13 +55,13 @@ export function flightView(T,models){
       float a=wave(q),b=wave(q+vec2(.14,.07));
       vec3 V=normalize(cameraPosition-vec3(p.x,p.z,-p.y));
       float slope=wave(q+vec2(-.06,.14))-a;
-      vec3 N=normalize(vec3((a-b),1.,slope)*vec3(.33+storm,.78,.33+storm));
+      vec3 N=normalize(vec3(.22*cos(p.x*.29+clock*1.8),1.,.24*cos(p.y*.45+p.x*.11-clock*2.3))*vec3(-storm,1.,storm)+vec3(a-b,0.,slope)*(.16+.36*storm));
       float fres=pow(1.-max(0.,dot(N,V)),4.);
       vec3 sky=mix(vec3(.66,.8,.88),vec3(.25,.33,.39),storm);
       vec3 c=mix(vec3(.015,.095,.14),vec3(.05,.31,.32),clamp(.36+.24*p.z+a*.22,0.,1.));
       c=mix(c,sky,.12+.63*fres);
       c+=vec3(.9,.9,.83)*pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.3,.46,-.8)))),64.)*(1.-storm*.6);
-      c=mix(c,vec3(.72,.82,.86),smoothstep(.47,.95,a+.37*p.z)*storm);
+      c=mix(c,vec3(.72,.82,.86),smoothstep(.45,.85,a*.6+.48*p.z)*storm);
       gl_FragColor=vec4(mix(c,sky,smoothstep(15.,125.,d)),1.);
     }`
   }));
@@ -93,7 +96,7 @@ export function flightView(T,models){
     scene.fog.color.copy(scene.background);scene.fog.density=.003+stress*.008;
     wall.scale.setScalar(m.radius*scale);wall.rotation.y=t*.025;
     wall.children.forEach((p,i)=>p.visible=m.eye||i%4===0);
-    water.clock.value=t;water.storm.value=stress;
+    water.origin.value.set(x,-z);water.clock.value=t;water.storm.value=stress;
     plane.rotation.y=m.yaw;gate.rotation.y=m.yaw;
     rain.rotation.y=m.yaw;rain.rotation.z=-m.drift;
     const fog=m.zone==='眼墙'?1:.17;
@@ -105,7 +108,8 @@ export function flightView(T,models){
     rain.position.set(x,m.alt-7-(t*16%5),z);rain.material.opacity=reduced?0:Math.min(.65,m.rain*.024);
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
     const d=10/Math.min(1,camera.aspect*1.32);
-    camera.position.set(x+Math.sin(m.yaw)*d,m.alt+d*.29,z+Math.cos(m.yaw)*d);camera.lookAt(x,m.alt+d*.09,z);
+    const heading=m.free?m.yaw:0;
+    camera.position.set(x+Math.sin(heading)*d,m.alt+d*.29,z+Math.cos(heading)*d);camera.lookAt(x,m.alt+d*.09,z);
     plane.visible=!m.cockpit;
     if(m.cockpit){
       camera.position.set(x,m.alt,z);
