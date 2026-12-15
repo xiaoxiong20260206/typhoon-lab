@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=0787fe229d01';
-import {summaryName} from './rules.js?v=0787fe229d01';
-import {makeLandTest} from './geo.js?v=0787fe229d01';
-import {localizeNames} from './names.js?v=0787fe229d01';
-import {PacificMap} from './map.js?v=0787fe229d01';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=0787fe229d01';
-import {bindForge} from './forge.js?v=0787fe229d01';
-import {bindStormLibrary} from './library.js?v=0787fe229d01';
-import {StormSound} from './sound.js?v=0787fe229d01';
-import {initShell} from './shell.js?v=0787fe229d01';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=0787fe229d01';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=0787fe229d01';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=e6f3affa39c2';
+import {summaryName,displayName} from './rules.js?v=e6f3affa39c2';
+import {makeLandTest} from './geo.js?v=e6f3affa39c2';
+import {localizeNames} from './names.js?v=e6f3affa39c2';
+import {PacificMap} from './map.js?v=e6f3affa39c2';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=e6f3affa39c2';
+import {bindForge} from './forge.js?v=e6f3affa39c2';
+import {bindStormLibrary} from './library.js?v=e6f3affa39c2';
+import {StormSound} from './sound.js?v=e6f3affa39c2';
+import {initShell} from './shell.js?v=e6f3affa39c2';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=e6f3affa39c2';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=e6f3affa39c2';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -68,7 +68,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=0787fe229d01');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=e6f3affa39c2');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -78,6 +78,32 @@ function set3D(active){
   $('renderToggle').textContent=active?'3D / 切换二维':'开启 3D';$('renderToggle').setAttribute('aria-pressed',String(active));
   $('quality').disabled=!active;document.querySelectorAll('[data-view]').forEach(b=>b.disabled=!active);refresh();
   $('cameraSelect').disabled=!active;
+}
+function updateGameHud(){
+  const g=theater.game,m=g.m,hud=$('gameHud');
+  if(!g.active){
+    hud.hidden=true;document.body.classList.remove('game-active');
+    $('gameButton').setAttribute('aria-pressed','false');
+    state.playing=g.resume;updatePlayback();$('gameButton').focus();return;
+  }
+  if(hud.hidden){
+    g.resume=state.playing;state.playing=false;updatePlayback();
+    hud.hidden=false;document.body.classList.add('game-active');
+    $('gameButton').setAttribute('aria-pressed','true');
+    $('gameExit').focus();
+  }
+  const put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t;};
+  put('gameName',displayName(m.storm)+' · +'+map.frame.hour+' h');
+  put('gameWeather',m.zone+' · '+m.wind.toFixed(1)+' m/s · '+m.rain.toFixed(1)+' mm/h');
+  const ready=m.range<=m.radius*.52;
+  put('gameObjective',m.done?(m.phase==='complete'?'任务完成 · 数据已带回':m.fuel?'机体受损 · 任务失败':'燃油耗尽 · 任务失败'):m.sample?'返回出发点':ready?'已就位 · 扫描采样':m.eye?'穿越眼墙 · 进入风眼':'接近风暴中心');
+  const dz=m.z-(m.sample?m.home:0);
+  const arrow='↑↗→↘↓↙←↖'[(Math.round(Math.atan2(-m.x,dz)*4/Math.PI)+8)%8];
+  put('gameRange',m.done?'飞行 '+Math.round(m.time)+' 秒':arrow+' '+Math.round(m.range)+' km');
+  put('gameResources','燃油 '+Math.ceil(m.fuel)+'% · 机体 '+Math.ceil(m.hull)+'%');
+  $('gameScan').disabled=!m.done&&(!!m.sample||!ready);
+  put('gameScan',m.done?'重飞':m.sample?'已采样':'扫描');
+  sound.update({...m.storm,wind:m.wind},'follow',!m.done);
 }
 function rebuild(){
   run=simulate({scenario:state.scenario,env:state.env,seeds:state.seeds,names,isLand});
@@ -255,7 +281,7 @@ function createAt(lon,lat,options={}){
   const seed={lon,lat,wind,size,sst,shear,scenario:options.scenario||state.scenario,bornAt:state.hour,customName:customName||undefined};
   const entry={id:`h${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`,seed,createdAt:Date.now()};
   state.history.push(entry);state.activeHistory.add(entry.id);if(state.visibleStorms)state.visibleStorms.add(entry.id);applySeeds();
-  state.selected=state.seeds.length;state.playing=false;setCreating(false);rebuild();
+  restoreSelectedSource(entry.id);state.playing=false;setCreating(false);rebuild();
   const s=map.frame.storms.find(s=>s.id===state.selected);
   const saved=persist();
   toast(`已在 +${state.hour}h 创建系统 #${s.id}：${s.name?.cn||`${s.invest} · 未命名`}。${saved?'已自动保存。':'本浏览器暂不能自动保存。'}${state.seeds.length>24?'系统较多，绘制可能变慢。':''}`);
@@ -280,6 +306,14 @@ function bind(){
   forge=bindForge({create:createAt,onOpen:()=>{state.playing=false;setCreating(false);updatePlayback();return {scenario:state.scenario,env:state.env,hour:state.hour,history:state.history,nextName:nextCustomName(state.history)};},onPick:()=>{setCreating(true);if(theater?.active)theater.setMode('overview');$(theater?.active?'sceneCanvas':'mapCanvas').focus();}});
   $('renderToggle').addEventListener('click',async()=>{if(!theater)await initTheater();else set3D(!theater.active);});
   document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{theater?.setMode(button.dataset.view);document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});sound.cue();updatePlayback();}));
+  if(!document.body.classList.contains('immersive'))$('forgeButton').after($('gameButton'));
+  $('gameButton').onclick=async()=>{
+    if(!theater)await initTheater();
+    if(!theater?.active)return toast('请先开启 3D 视图。');
+    if(!theater.enterGame())toast('请在地图选择一场尚未消散的风暴。');
+  };
+  $('gameScan').onclick=()=>theater.game.m.done?theater.enterGame():theater.game.scan();
+  $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
   $('soundButton').addEventListener('click',async()=>{try{if(sound.enabled)sound.disable();else await sound.enable();$('soundButton').textContent=sound.enabled?'声音已开启':'开启声音';$('soundButton').setAttribute('aria-pressed',String(sound.enabled));updatePlayback();}catch(error){toast(`声音未开启：${error.message}`);}});
   $('volume').addEventListener('input',e=>sound.setVolume(Number(e.target.value)/100));
@@ -316,6 +350,7 @@ function bind(){
   $('namesButton').addEventListener('click',()=>{const used=run.frames[Math.floor(state.hour)].storms.filter(s=>s.name&&!s.custom&&!s.official).map(s=>s.name.en);renderNames(names,used);$('namesDialog').showModal();});
   $('closeNames').addEventListener('click',()=>$('namesDialog').close());
   document.addEventListener('keydown',e=>{
+    if(theater?.game.active)return;
     if(e.key==='Escape'){
       setCreating(false);
       if(document.body.classList.contains('cinema'))$('cinemaButton').click();

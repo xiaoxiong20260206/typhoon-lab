@@ -1,6 +1,7 @@
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=0787fe229d01';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=0787fe229d01';
-import {PLACES} from './geo.js?v=0787fe229d01';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=e6f3affa39c2';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=e6f3affa39c2';
+import {PLACES} from './geo.js?v=e6f3affa39c2';
+import {StormGame} from './game.js?v=e6f3affa39c2';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -22,9 +23,10 @@ export class StormTheater{
     this.storms=new Map();this.overlays=new T.Group();this.scene.add(this.overlays);
     this.lines=new Map();this.cloudBuilds=0;this.overlayAllocations=0;this.labelPasses=0;this.labelClock=0;this.introAge=0;this.cameraGoal=new T.Vector3();
     this.raycaster=new T.Raycaster();this.pointer=new T.Vector2();this.buildWorld(polygons);
+    this.game=new StormGame(this,map,message=>this.onGameMessage?.(message));
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(canvas);this.resize();
     this.labels=document.getElementById('sceneLabels');this.bind();
-    this.lost=e=>{e.preventDefault();this.failed=true;this.active=false;onFallback('3D 显示中断，已保留模拟并切回二维地图。');};
+    this.lost=e=>{e.preventDefault();this.game.exit();this.failed=true;this.active=false;onFallback('3D 显示中断，已保留模拟并切回二维地图。');};
     canvas.addEventListener('webglcontextlost',this.lost);
   }
   geometry(){
@@ -92,6 +94,8 @@ export class StormTheater{
   }
   setActive(active){this.active=active&&!this.failed;this.canvas.hidden=!this.active;this.labels.hidden=!this.active;if(this.active){this.resize();this.sync(true);}}
   setMode(mode){this.mode=mode;this.distance=1;this.yaw=0;this.pitch=mode==='eye'?.64:mode==='overview'?.18:.82;this.dirty=true;document.getElementById('cameraSelect').value=mode;document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===mode);b.setAttribute('aria-pressed',String(b.dataset.view===mode));});this.sync(true);}
+  enterGame(){return this.game.enter();}
+  exitGame(){this.game.exit();this.dirty=true;}
   zoom(factor){this.distance=clamp(this.distance*factor,.45,2.6);this.dirty=true;}
   setQuality(value){this.quality=value;this.ratio=value==='low'?1:Math.min(devicePixelRatio,value==='high'?2:1.6);this.resize();this.sync(true);}
   makeStorm(s,detail){
@@ -205,6 +209,7 @@ export class StormTheater{
   update(dt,playing,reduced){
     if(!this.active||this.failed||!this.map.frame)return;
     const T=this.T,s=this.map.frame.storms.find(s=>s.id===this.map.selected)||this.map.frame.storms[0];
+    if(this.game.active){this.game.update(dt,reduced);return;}
     const p=this.mode==='overview'||!s?surfacePoint(137.5,27.5):surfacePoint(s.lon,s.lat,.45);
     this.desiredTarget.set(p.x,p.y,p.z);
     this.introAge+=dt;this.labelClock+=dt;
@@ -256,7 +261,7 @@ export class StormTheater{
   }
   bind(){
     let down=null,moved=false;
-    this.canvas.addEventListener('pointerdown',e=>{down={x:e.offsetX,y:e.offsetY,yaw:this.yaw,pitch:this.pitch};moved=false;this.canvas.setPointerCapture(e.pointerId);});
+    this.canvas.addEventListener('pointerdown',e=>{if(this.game.active)return;down={x:e.offsetX,y:e.offsetY,yaw:this.yaw,pitch:this.pitch};moved=false;this.canvas.setPointerCapture(e.pointerId);});
     this.canvas.addEventListener('pointermove',e=>{if(!down||this.map.creating)return;const dx=e.offsetX-down.x,dy=e.offsetY-down.y;if(Math.hypot(dx,dy)>5)moved=true;this.yaw=clamp(down.yaw-dx*.005,-1.4,1.4);this.pitch=clamp(down.pitch+dy*.004,.35,1.45);this.dirty=true;});
     this.canvas.addEventListener('pointerup',e=>{
       if(!moved){const point=this.pick(e.offsetX,e.offsetY);if(point){if(this.map.creating)this.map.onCreate(point.lon,point.lat);else{
@@ -265,8 +270,8 @@ export class StormTheater{
       }}}down=null;
     });
     this.canvas.addEventListener('pointercancel',()=>down=null);
-    this.canvas.addEventListener('wheel',e=>{e.preventDefault();this.zoom(e.deltaY>0?1.1:.91);},{passive:false});
+    this.canvas.addEventListener('wheel',e=>{e.preventDefault();if(this.game.active)return;this.zoom(e.deltaY>0?1.1:.91);},{passive:false});
     this.canvas.addEventListener('keydown',e=>{if(e.key==='Enter'&&this.map.creating){e.preventDefault();this.map.onCreate(145,15);}});
   }
-  get diagnostics(){return {active:this.active,failed:!!this.failed,mode:this.mode,quality:this.quality,ratio:this.ratio,cameraDistance:this.camera.position.distanceTo(this.target),globeRadius:GLOBE_RADIUS,systems:this.storms.size,frameCount:this.frameCount,drawCalls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,geometries:this.renderer.info.memory.geometries,cloudBuilds:this.cloudBuilds,overlayAllocations:this.overlayAllocations,labelPasses:this.labelPasses};}
+  get diagnostics(){return {active:this.active,failed:!!this.failed,mode:this.mode,quality:this.quality,ratio:this.ratio,cameraDistance:this.camera.position.distanceTo(this.target),globeRadius:GLOBE_RADIUS,systems:this.storms.size,frameCount:this.frameCount,drawCalls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,geometries:this.renderer.info.memory.geometries,cloudBuilds:this.cloudBuilds,overlayAllocations:this.overlayAllocations,labelPasses:this.labelPasses,game:this.game.diagnostics};}
 }

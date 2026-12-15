@@ -7,6 +7,7 @@
 .three-active .map-coordinate{display:none}
 .three-active #rainLegend{display:none}
 .map-stage.creating #sceneCanvas{cursor:crosshair}
+
 #sceneLabels,#placeLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
   #placeLabels span{position:absolute;color:#d3e6dc;font-size:10px;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 1px 5px #03101b;pointer-events:none}
   #placeLabels span.minor{color:#a9c6d1;font-size:9px;opacity:.82}
@@ -41,4 +42,18 @@
   .sound-controls{left:12px;bottom:117px}.sound-controls select{min-height:30px}.sound-controls input{width:52px;height:24px}
   .map-legend{bottom:30px}.map-coordinate{bottom:30px}.map-hint{left:12px;right:12px;transform:none;width:auto;text-align:center;bottom:76px;font-size:9px}
   .cinema .theater-caption strong{font-size:21px}.cinema-readout{left:15px;right:auto;top:218px;bottom:auto;max-width:260px;font-size:10px;text-align:left;background:#102334eb;padding:6px 8px;border-radius:4px}.storm-label{font-size:10px;padding:5px;max-width:160px}
+
 }
+body.game-active .workspace{display:block;position:fixed;inset:0;z-index:999}
+body.game-active #mapStage{position:fixed;inset:0;width:100%;height:100dvh;min-height:0;border:0;border-radius:0}
+.game-active #mapStage>:not(#sceneCanvas,#gameHud),.game-active .masthead,.game-active .timeline-panel,.game-active aside{display:none!important}
+#gameHud:not([hidden]){position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;color:white;font:14px/1.6 system-ui;background:linear-gradient(#031927e8,transparent 29%,transparent 68%,#031927ef);text-shadow:0 1px 4px #001729;touch-action:none;user-select:none}
+#gameHud header,#gameHud footer{display:flex;justify-content:space-between;align-items:center;padding:16px}
+#gameHud footer{text-align:center;align-items:end}
+#gameHud button{background:#062332cc;border:1px solid #ffffff66;color:white;min-width:44px;min-height:44px;margin:1px;padding:6px;border-radius:7px;touch-action:none}
+#gameHud button:active,#gameHud #gameScan:enabled{background:#ffd18a;color:#132933}
+#gameHud button:disabled{opacity:.55}
+.flight-route{position:absolute;top:16%;align-self:center;text-align:center;background:#072233ce;border-radius:7px;padding:7px 18px}
+#gameRange{color:#ffd18a;font-weight:bold}
+@media(max-width:760px){body.immersive #sceneActions{flex-wrap:wrap;justify-content:center}#gameHud header,#gameHud footer{padding:8px}#gameHud{font-size:12px!important}}
+@media(max-height:500px){.flight-route{top:4px}}
