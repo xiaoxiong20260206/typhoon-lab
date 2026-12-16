@@ -1,8 +1,14 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=40e7687d8b2d';
-import {buildScene} from './impact.js?v=40e7687d8b2d';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=99057a575898';
+import {buildScene} from './impact.js?v=99057a575898';
 const $=id=>document.getElementById(id);
+function district(lon,lat){
+  if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';
+  if(Math.hypot(lon-139.75,lat-35.62)<.15)return '东京湾';
+  return '';
+}
 export function observe(frames,ids,storm,point,isLand){
   let soil=0,pond=0,fatigue=0,treeLoad=0,roofLoad=0;
+  const exposure=new Map();
   const peaks=new Map(),events=[];
   let peak=0,total=0,lastLand,accum=0,lastRain=0,swell=0,dir=0;
   const origin=point?null:frames.find(f=>f.storms.some(s=>s.sourceId===storm.sourceId))?.storms.find(s=>s.sourceId===storm.sourceId);
@@ -32,7 +38,11 @@ export function observe(frames,ids,storm,point,isLand){
     }
     hits.sort((a,b)=>b.wind-a.wind);
     const wind=hits[0]?.wind||0;
-    peak=point?Math.max(peak,wind):wind;
+    const districtName=district(lon,lat);
+    const area=point?'station':districtName||((land||coast?'land':'water')+Math.round(lon*2)+':'+Math.round(lat*2));
+    if(!point)peak=treeLoad=roofLoad=exposure.get(area)||0;
+    peak=Math.max(peak,wind);
+    exposure.set(area,peak);
     // World axes: +X east, -Z north. Retain wave energy through a short lull.
     if(wind)dir=hits[0].dir;
     swell=Math.max(wind,swell*.84);
@@ -48,7 +58,7 @@ export function observe(frames,ids,storm,point,isLand){
     }
     treeLoad=Math.max(treeLoad,wind*(1+.18*soil));
     roofLoad=Math.max(roofLoad,wind+Math.min(5,fatigue));
-    return {wind,rain,peak,total,treeLoad,roofLoad,pond,lon,lat,land,coast,hits,dir,eye,swell,accum,
+    return {area,wind,rain,peak,total,treeLoad,roofLoad,pond,lon,lat,land,coast,hits,dir,eye,swell,accum,
       grade:target?describe(target).name:'待生成',pressure:target?.pressure,
       terrain:coast?.5:land?1:0,status:target?.status};
   });
@@ -96,7 +106,7 @@ export class StormGame{
 
  enter(site){
    this.render??=buildScene(this.theater.T,this.map.models);
-   this.site=site;this.hour=site.hour;this.active=true;this.play=!!site.example;this.camera(0);
+   this.flashTime=null;this.nextFlash=0;this.site=site;this.hour=site.hour;this.active=true;this.play=!!site.example;this.camera(0);
    this.configure(site.point);
    for(const b of document.querySelectorAll('#cityScenes button'))b.setAttribute('aria-pressed',b.id===site.example);
    if(site.example)this.hour=Math.max(0,this.peakTime-8);
@@ -150,7 +160,7 @@ export class StormGame{
  locate(v){
    this.lon=v.lon;this.lat=v.lat;
    this.land=v.terrain>=.5;this.coast=v.terrain>0&&v.terrain<1;this.city=this.land||this.coast;
-   this.region=Math.hypot(v.lon-121.49,v.lat-31.24)<.15?'上海 · 黄浦江':Math.hypot(v.lon-139.75,v.lat-35.62)<.15?'东京湾':'';
+   this.region=district(v.lon,v.lat);
    if(this.region)this.city=this.coast=true;
    this.coord=v.lon.toFixed(2)+'°E · '+Math.abs(v.lat).toFixed(2)+(v.lat<0?'°S':'°N');
  }
@@ -168,6 +178,8 @@ export class StormGame{
    const v={};
    for(const k of ['wind','rain','peak','total','pond','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
    v.dir=a.dir+f*Math.atan2(Math.sin(b.dir-a.dir),Math.cos(b.dir-a.dir));
+   v.area=this.follow?(district(v.lon,v.lat)||a.area):a.area;
+   if(a.area!==b.area)v.peak=a.peak;
    this.locate(v);
    $('traceCursor').style.left=100*this.hour/(this.end||1)+'%';
    const from=['西','西北','北','东北','东','东南','南','西南'][(Math.round(v.dir*4/Math.PI)+8)%8];

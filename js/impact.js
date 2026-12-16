@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=40e7687d8b2d';
-import {model} from './world.js?v=40e7687d8b2d';
+import {clamp} from './rules.js?v=99057a575898';
+import {model} from './world.js?v=99057a575898';
 export function buildScene(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
   scene.background=new T.Color();scene.fog=new T.FogExp2(0x7893a0,.01);
@@ -49,7 +49,7 @@ export function buildScene(T,models){
       float fres=pow(1.-max(0.,dot(N,V)),4.);
       vec3 sky=mix(vec3(.66,.8,.88),vec3(.25,.33,.39),storm);
       vec3 c=mix(vec3(.015,.095,.14),vec3(.05,.31,.32),clamp(.36+.24*p.z+a*.22,0.,1.));
-      c=mix(c,sky,.12+.63*fres);
+      c=mix(c,sky,.09+.42*fres);
       c+=vec3(.9,.9,.83)*pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.3,.46,-.8)))),64.)*(1.-storm*.6);
       float spray=wave(q*2.6+vec2(clock*.4,.0));
       float surf=shoreline*(1.-smoothstep(0.,6.,abs(p.y+3.+a+sin(clock))));
@@ -81,6 +81,34 @@ export function buildScene(T,models){
     puff.scale.set(95+i%7*12,21+i%9*4,1);
     scud.add(puff);
   }
+  const sky={time:{value:0},eye:{value:0},cover:{value:0},day:{value:1},flash:{value:0}};
+  const dome=new T.Mesh(new T.SphereGeometry(540,36,24),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,uniforms:sky,
+    vertexShader:`varying vec3 ray;
+    void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 ray;
+    uniform float time,eye,cover,day,flash;
+    float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+    float noiseField(vec2 p){
+      vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
+      return mix(mix(hash(a),hash(a+vec2(1.,0.)),b.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),b.x),b.y);
+    }
+    void main(){
+      vec3 r=normalize(ray);
+      vec2 p=r.xz/(.19+max(0.,r.y));
+      float angle=time*.013+length(p)*.64;
+      vec2 q=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p*3.;
+      float f=0.,amp=.53;
+      for(int i=0;i<5;i++){f+=amp*noiseField(q+time*.032);amp*=.51;q=q*2.13+3.7;}
+      float wall=smoothstep(.095,.21,length(p)+.17*(f-.5));
+      float mass=mix(smoothstep(.16,.93,f+cover*.33),wall,eye);
+      vec3 blue=mix(vec3(.77,.86,.92),vec3(.11,.46,.82),max(0.,r.y));
+      vec3 cloud=vec3(.9,.93,.95)*(.48+f*.89-.45*cover-.11*wall+.15*eye*sin(35.*length(p)+f*7.));
+      vec3 c=mix(blue,cloud,mass)*mix(vec3(.1,.16,.26),vec3(1.),day);
+      gl_FragColor=vec4(c+flash*vec3(.55,.68,.88)*f,1.);
+    }`
+  }));
+  dome.renderOrder=-100;scene.add(dome);
   const drops=[];
   const wrap=(x,size)=>x-size*Math.floor(x/size);
   for(let i=0;i<650;i++){
@@ -117,6 +145,8 @@ export function buildScene(T,models){
     const key=floors+':'+style;
     if(materials.has(key))return materials.get(key);
     const c=document.createElement('canvas');c.width=256;c.height=floors*64;
+    const lights=c.cloneNode(false),windows=lights.getContext('2d');
+    windows.fillStyle='#000';windows.fillRect(0,0,c.width,c.height);
     const g=c.getContext('2d');
     g.fillStyle=['#96978e','#666e75','#b4aa9b','#405363'][style];g.fillRect(0,0,c.width,c.height);
     for(let j=0;j<floors;j++){
@@ -126,6 +156,10 @@ export function buildScene(T,models){
         g.fillStyle='#15202a';g.fillRect(x,y+7,w,44);
         const glass=g.createLinearGradient(x,y,x+4,y+43);
         const lit=rand()<.13;
+        if(lit||(j*17+i*11+style)%7===0){
+          windows.fillStyle=lit?'#ffe1ab':'#9eb7cc';
+          windows.fillRect(x+2,y+10,w-4,38);
+        }
         glass.addColorStop(0,lit?'#ad7044':'#142537');
         glass.addColorStop(1,lit?'#ffdf9f':rand()<.4?'#7593a3':'#40556a');
         g.fillStyle=glass;g.fillRect(x+2,y+10,w-4,38);
@@ -136,7 +170,7 @@ export function buildScene(T,models){
       g.fillStyle='#121b2688';g.fillRect(0,y+54,256,5);
     }
     const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
-    const mat=new T.MeshStandardMaterial({map:tex,roughness:.49,metalness:.14});
+    const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:new T.CanvasTexture(lights),roughness:.49,metalness:.14});
     materials.set(key,mat);return mat;
   }
   const quay=mesh(city,0x62696b,0,.75,2.9,230,2,.48);
@@ -251,37 +285,44 @@ export function buildScene(T,models){
     flood.material.normalScale.set(.15,.15);
     flood.position.y=m.follow?1.1+Math.min(1.3,v.total*.004)+waves*.48:1.46+Math.min(1.45,v.pond*.004);
     boat.position.set(9,sea.position.y+Math.sin(t)*waves,17);
-    boat.rotation.z=Math.sin(t*2)*waves*.6;
+    boat.rotation.z=Math.sin(t*2)*waves*.38;
+    boat.rotation.x=Math.sin(t*1.32-1)*waves*.27;
 
-    if(!m.follow&&m.damageSeries!==m.data){
+    if(m.damageSeries!==m.data){
       m.damageSeries=m.data;
       for(const item of [...trees,...roofs]){
         const key=item.pivot?'treeLoad':'roofLoad';
-        const i=m.data.findIndex(v=>v[key]>=item.limit);
-        item.direction=m.data[i]?.dir??0;
-        item.start=i<=0?(i<0?Infinity:0):i-1+(item.limit-m.data[i-1][key])/(m.data[i][key]-m.data[i-1][key]);
+        item.damage=new Map();
+        m.data.forEach((sample,i)=>{
+          if(sample[key]<item.limit||item.damage.has(sample.area))return;
+          const prev=m.data[i-1];
+          const start=prev?.area===sample.area?i-1+(item.limit-prev[key])/(sample[key]-prev[key]):i;
+          item.damage.set(sample.area,{start,direction:sample.dir});
+        });
       }
     }
     let fallen=0,broken=0;
-    for(const {pivot,x,z,limit,start,direction} of trees){
-      const k=m.follow?clamp((v.wind-limit)/9,0,1):clamp((m.hour-start)/1.2,0,1);
+    for(const {pivot,x,z,limit,damage} of trees){
+      const {start=Infinity,direction=v.dir}=damage.get(v.area)||{};
+      const k=clamp((m.hour-start)/1.2,0,1);
       if(k>0)fallen++;
-      const fall=m.follow?v.dir:direction;
+      const fall=direction;
       const bend=(1-k)*stress*(.32+.13*Math.sin(5*t+z));
       pivot.rotation.set(bend*dz+1.53*k*Math.sin(fall),0,-bend*dx-1.53*k*Math.cos(fall));
       pivot.position.set(x,1.5,z);
     }
-    for(const {roof,base,x,h,z,limit,start,direction} of roofs){
+    for(const {roof,base,x,h,z,limit,damage} of roofs){
+      const {start=Infinity,direction=v.dir}=damage.get(v.area)||{};
       const reserved=sh.visible&&Math.abs(x)<=10&&z>=-16||tokyo.visible&&x===10&&z===-5;
       base.visible=roof.visible=!reserved;
       if(reserved)continue;
       const height=h*(tokyo.visible?.62:sh.visible?1.13:1);
-      const progress=m.follow?clamp((v.wind-limit)/12,0,1):clamp((m.hour-start)/1.8,0,1);
+      const progress=clamp((m.hour-start)/1.8,0,1);
       const k=clamp((progress-.3)/.7,0,1);
       if(progress>0)broken++;
       roof.rotation.set(k*6.28,k*2,k*3.14+.14*Math.sin(Math.PI*Math.min(1,progress/.3)));
-      const fall=m.follow?v.dir:direction;
-      roof.position.set(x+18*k*Math.cos(fall),1.7+height*(1-k)+15*Math.sin(k*Math.PI),z+18*k*Math.sin(fall));
+      const fall=direction;
+      roof.position.set(x+(8+limit*.18)*k*Math.cos(fall),1.7+height*(1-k*k)+13*k*(1-k),z+(8+limit*.18)*k*Math.sin(fall));
       const collapse=clamp((v.peak-limit-13)/13,0,1);
       base.scale.y=height*(1-collapse*.7);
       base.position.y=1.5+base.scale.y*.5;
@@ -302,8 +343,8 @@ export function buildScene(T,models){
     scene.fog.color.copy(scene.background);scene.fog.density=.004+.009*stress;sun.intensity=(.1+.9*day)*(1.7-stress*.97+v.eye*.3);
     for(const material of materials.values()){
       if(material.map){
-        material.emissiveMap=material.map;
-        material.emissive.setRGB(.32,.25,.15).multiplyScalar(1-day);
+        
+        material.emissive.setRGB(.9,.77,.64).multiplyScalar(1-day);
       }
     }
     const cloud=clamp(.45*stress+v.rain/40,0,1);
@@ -318,8 +359,8 @@ export function buildScene(T,models){
     wall.children.forEach(p=>p.material.opacity=(.21+stress*.36)*(.16+.84*day)*(1-v.eye*.8));
 
     const skyline=m.region&&m.cam===0;
-    const views=[skyline?[4,14,renderer.domElement.width<renderer.domElement.height?58:49]:[32,24,42],[0,4.4,1],[-18,6,26],[0,22,45]];
-    const [x,y,z]=views[m.cam],angle=m.angle+(m.cam===3?v.dir:0);
+    const views=[skyline?[4,14,renderer.domElement.width<renderer.domElement.height?58:49]:[32,24,42],[0,4.4,1],[-18,6,26],[0,22,45],[0,9,15],[0,33,55]];
+    const [x,y,z]=views[m.cam],angle=m.angle+(m.cam===3?v.dir:m.cam===5?.62*Math.sin(t*.048):0);
     const shore=Math.min(1,v.terrain*2);
     city.position.z=-165*(1-shore)**2;
     const targetZ=14-26*shore;
@@ -329,7 +370,18 @@ export function buildScene(T,models){
     water.origin.value.set(camera.position.x,-camera.position.z);
     m.pan=-.75*Math.cos(v.dir+angle+Math.atan2(x,offsetZ));
     camera.lookAt(0,skyline?(sh.visible?12:8):1+4*shore,targetZ);
-    if(skyline)scene.fog.density*=.53;
+    if(m.cam===4)camera.lookAt(camera.position.x,155,camera.position.z-5);
+    dome.position.copy(camera.position);
+    sky.time.value=t;sky.day.value=day;
+    sky.cover.value=cloud;sky.eye.value=v.eye;
+    const now=performance.now()/1000;
+    if(!reduced&&m.play&&v.rain>14&&now>(m.nextFlash??0)){
+      m.nextFlash=now+8+Math.abs(Math.sin(t))*9;
+      m.flashTime=now;
+    }
+    const pulse=m.play&&!reduced?Math.exp(-7*(now-(m.flashTime??-100))):0;
+    sky.flash.value=pulse;ambient.intensity+=pulse*.7;
+    if(skyline||m.cam===5)scene.fog.density*=.53;
     rain.position.copy(camera.position);
     const pos=rain.geometry.attributes.position;
     rain.frustumCulled=false;

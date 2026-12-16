@@ -1,4 +1,4 @@
-import {clamp} from './rules.js?v=40e7687d8b2d';
+import {clamp} from './rules.js?v=99057a575898';
 export const GLOBE_RADIUS=32;
 export const GLOBE_CENTER={lon:137.5,lat:27.5};
 const DEG=Math.PI/180;
