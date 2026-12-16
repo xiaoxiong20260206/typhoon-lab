@@ -51,31 +51,39 @@ body.game-active #mapStage{position:fixed;inset:0;width:100%;height:100dvh;min-h
 #gameHud header,#gameHud footer{display:flex;justify-content:space-between;align-items:center;padding:16px}
 #gameHud footer{text-align:center;align-items:end}
 #gameHud button{background:#062332cc;border:1px solid #ffffff66;color:white;min-width:44px;min-height:44px;margin:1px;padding:6px;border-radius:7px;touch-action:none}
-#gameHud button:active,#gameHud #gameScan:enabled{background:#ffd18a;color:#132933}
+#gameHud button:active,#gameHud button[aria-pressed=true]{background:#ffd18a;color:#132933}
 #gameHud button:disabled{opacity:.55}
-.flight-route{position:absolute;top:16%;align-self:center;text-align:center;background:#072233ce;border-radius:7px;padding:7px 18px}
-#gameRange{color:#ffd18a;font-weight:bold}
+
+
 @media(max-width:760px){body.immersive #sceneActions{flex-wrap:wrap;justify-content:center}#gameHud header,#gameHud footer{padding:8px}#gameHud{font-size:12px!important}}
-@media(max-height:500px){.flight-route{top:4px}}
-#gameHud #radar{position:absolute;top:30%;left:12px;width:112px;height:112px;border-radius:50%;background:#031925ca;border:1px solid #addad7aa}
-@media(max-width:600px),(max-height:500px){#gameHud #radar{width:74px;height:74px;left:6px;top:26%}}
-body.immersive #freeFly{position:absolute;display:flex;align-items:center;justify-content:center;right:24px;bottom:26px;min-height:46px;padding:0 20px;background:linear-gradient(#a2ffdc,#54d7c5);color:#002f32;border-radius:7px;box-shadow:0 4px #267b78,0 12px 20px #02182588;font-weight:bold;z-index:5;text-decoration:none}
+
+
+
+body.immersive #japan{position:absolute;display:flex;align-items:center;justify-content:center;right:24px;bottom:26px;min-height:46px;padding:0 20px;background:linear-gradient(#a2ffdc,#54d7c5);color:#002f32;border-radius:7px;box-shadow:0 4px #267b78,0 12px 20px #02182588;font-weight:bold;z-index:5;text-decoration:none}
 body.immersive #stormSummary,body.immersive #sceneActions{box-shadow:inset 0 1px #aee4ff55,0 5px 0 #061925,0 20px 36px #0006;backdrop-filter:blur(12px)}
-#glass{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+
 #gameHud{isolation:isolate}
-#deck,#sortie{position:absolute;right:12px;top:30%}
-#deck{display:grid;grid-template-columns:auto auto;top:calc(30% + 50px)}
-#sortie{background-color:#072435;color:white;min-height:44px;font-size:16px}
+
+
+
 @media(max-width:800px){
-body.immersive #freeFly{bottom:auto;top:155px;right:14px;padding:0 12px}
-#deck{grid-template-columns:auto;top:calc(24% + 50px)}
-#sortie{top:24%;max-width:115px}
+body.immersive #japan{bottom:auto;top:155px;right:14px;padding:0 12px}
+
+
 }
-@media(max-height:530px){#deck{display:flex;top:40%}}
-@media(min-width:801px){body.immersive #freeFly{bottom:108px}}
+
+@media(min-width:801px){body.immersive #japan{bottom:108px}}
 @media(max-width:800px){body.immersive .map-legend{display:none}}
-body.game-active #mapStage #freeFly{display:none!important}
-#flightStick{width:116px;height:116px;border:1px solid #a0d7df99;border-radius:50%;display:grid;place-items:center;touch-action:none;cursor:grab;background:linear-gradient(90deg,transparent 49%,#87babc55 50%,transparent 51%),linear-gradient(transparent 49%,#87babc55 50%,transparent 51%),#071c2dac;box-shadow:inset 0 0 0 7px #081d2c99}
-#flightStick i{width:44px;height:44px;border-radius:50%;border:2px solid #93e5dc;background:#205967;box-shadow:0 4px 9px #00121b99;pointer-events:none}
-#flightStick:active i{background:#6fc9bf}
-@media(max-height:500px){#flightStick{width:100px;height:100px}}
+body.game-active #mapStage #japan{display:none!important}
+
+
+
+
+#gameHud footer{flex-direction:column;align-items:center;gap:6px;background:linear-gradient(transparent,#031521ed)}
+#gameHud footer div{display:flex;align-items:center;width:min(650px,100%);gap:8px}
+#localHour{flex:1;min-width:30px}
+#gameHud button{white-space:nowrap}
+#gameHud header p{margin:2px 0;color:#9ef4df}
+#gameHud small{color:#d9e8f0}
+#gameHud header{background:linear-gradient(#031521cc,transparent)}
+#gameHud nav{display:flex;flex-wrap:wrap;justify-content:center}

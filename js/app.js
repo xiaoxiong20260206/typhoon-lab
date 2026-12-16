@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=88c985405392';
-import {summaryName,displayName,asymmetry} from './rules.js?v=88c985405392';
-import {makeLandTest} from './geo.js?v=88c985405392';
-import {localizeNames} from './names.js?v=88c985405392';
-import {PacificMap} from './map.js?v=88c985405392';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=88c985405392';
-import {bindForge} from './forge.js?v=88c985405392';
-import {bindStormLibrary} from './library.js?v=88c985405392';
-import {StormSound} from './sound.js?v=88c985405392';
-import {initShell} from './shell.js?v=88c985405392';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=88c985405392';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=88c985405392';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=56dd5a71ce70';
+import {summaryName,displayName,asymmetry} from './rules.js?v=56dd5a71ce70';
+import {makeLandTest} from './geo.js?v=56dd5a71ce70';
+import {localizeNames} from './names.js?v=56dd5a71ce70';
+import {PacificMap} from './map.js?v=56dd5a71ce70';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=56dd5a71ce70';
+import {bindForge} from './forge.js?v=56dd5a71ce70';
+import {bindStormLibrary} from './library.js?v=56dd5a71ce70';
+import {StormSound} from './sound.js?v=56dd5a71ce70';
+import {initShell} from './shell.js?v=56dd5a71ce70';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=56dd5a71ce70';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=56dd5a71ce70';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -69,7 +69,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=88c985405392');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=56dd5a71ce70');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -81,72 +81,17 @@ function set3D(active){
   $('cameraSelect').disabled=!active;
 }
 function updateGameHud(){
-  const g=theater.game,m=g.m,hud=$('gameHud');
-  if(!g.active){
-    hud.hidden=true;document.body.classList.remove('game-active');
-    $('gameButton').setAttribute('aria-pressed','false');
-    state.playing=g.resume;updatePlayback();$('gameButton').focus();return;
-  }
-  if(hud.hidden){
-    g.resume=state.playing;state.playing=false;updatePlayback();
-    hud.hidden=false;document.body.classList.add('game-active');
-    $('gameButton').setAttribute('aria-pressed','true');
-    $('gameExit').focus();
-  }
-  const put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t;};
-  put('gameName',displayName(m.storm)+' · +'+map.frame.hour+' h');
-  put('gameWeather',m.zone+' · '+m.wind.toFixed(1)+' m/s · '+m.rain.toFixed(1)+' mm/h');
-  const ready=m.range<=m.radius*.52;
-  put('gameObjective',m.done?(m.phase==='complete'?'任务完成 · 数据已带回':m.fuel?'机体受损 · 任务失败':'燃油耗尽 · 任务失败'):m.sample?'返回出发点':ready?'已就位 · 扫描采样':m.eye?'穿越眼墙 · 进入风眼':'接近风暴中心');
-  const ctx=$('radar').getContext('2d'),scale=68/m.home;
-  ctx.clearRect(0,0,240,240);ctx.save();ctx.translate(120,120);
-  ctx.lineWidth=3;ctx.strokeStyle='#84f7e9aa';
-  for(const r of [m.radius*scale,68,108]){
-    ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();
-  }
-  ctx.fillStyle='#fff';ctx.font='bold 24px system-ui';ctx.fillText('N',-9,-80);
-  ctx.fillStyle='#ffc154';ctx.fillRect(-7,(m.sample?68:m.targetZ*scale)-7,14,14);
-  if(m.free){
-    if(m.samples.length<3){
-      ctx.strokeStyle='#ffd262';ctx.lineWidth=6;ctx.beginPath();
-      for(let i=0;i<=64;i++){
-        const a=i*Math.PI/32,r=Math.max(5,m.targetRadius*scale*asymmetry(a,m.storm));
-        ctx.lineTo(r*Math.cos(a),-r*Math.sin(a));
-      }
-      ctx.stroke();
+  const g=theater.game,hud=$('gameHud');
+  if(g.active){
+    if(hud.hidden){
+      g.resume=state.playing;state.playing=false;updatePlayback();
+      hud.hidden=false;document.body.classList.add('game-active');$('gameExit').focus();
     }
-    for(const p of m.samples)ctx.fillRect(p.x*scale-4,p.z*scale-4,8,8);
+    sound.update({wind:g.wind||0,status:'tropical'},'follow',g.play);
+  }else{
+    hud.hidden=true;document.body.classList.remove('game-active');
+    state.playing=g.resume;updatePlayback();$('gameButton').focus();
   }
-  ctx.translate(m.x*scale,m.z*scale);ctx.rotate(-m.yaw);ctx.fillStyle='#66fff4';
-  ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(11,12);ctx.lineTo(0,7);ctx.lineTo(-11,12);ctx.fill();ctx.restore();
-  const dz=m.z-(m.sample?m.home:m.targetZ);
-  const arrow='↑↗→↘↓↙←↖'[(Math.round(Math.atan2(-m.x,dz)*4/Math.PI)+8)%8];
-  put('gameRange',m.done?'飞行 '+Math.round(m.time)+' 秒 · 峰值 '+m.peak.toFixed(1)+' m/s':arrow+' '+Math.round(m.range)+' km');
-  put('gameResources','燃油 '+Math.ceil(m.fuel)+'% · 机体 '+Math.ceil(m.hull)+'%');
-  $('gameScan').disabled=!m.done&&(!!m.sample||!ready);
-  put('gameScan',m.done?'重飞':m.sample?'已采样':'扫描');
-  $('sortie').value=m.mode;
-  $('sortie').lastElementChild.disabled=!m.storm.official;
-  put('perspective',m.cockpit?'追尾视角':'驾驶舱');
-  put('holdFlight',m.paused?'继续':'暂停');
-  $('gameScan').hidden=m.free;
-  if(m.free){
-    const n=m.samples.length;
-    $('gameScan').hidden=false;
-    $('gameScan').disabled=m.paused||(n<3&&!m.canDrop);
-    put('gameScan',n===3?'再挑战':'投探头');
-    put('gameObjective',n===3?'剖面完成 · '+m.score+' 分':m.zoneGoal+' · '+n+'/3 · '+m.score+' 分');
-    put('gameRange',n===3?m.samples.map(p=>p.wind.toFixed(1)).join(' → ')+' m/s':m.canDrop?'可投放':m.accuracy>=0?'减速至 46%':(m.deviation>0?'向内 ':'向外 ')+Math.round(Math.abs(m.deviation))+' km');
-    put('gameResources','油门 '+Math.round(m.throttle/26*100)+'%');
-  }
-  if(m.mode==='rescue'&&!m.done){
-    put('gameObjective',m.sample?'救援完成 · 返航':'接近求救船只');
-    put('gameScan',m.sample?'已投放':'投救生筏');
-  }
-  if(m.mode==='history'&&!m.done)put('gameRange',Math.ceil(m.limit-m.time)+' s · '+arrow+' '+Math.round(m.range)+' km');
-  if(m.time>=m.limit)put('gameObjective','挑战超时');
-  sound.update({...m.storm,wind:m.wind},'follow',!m.done&&!m.paused);
-  if(m.flash&&!m.paused&&g.lastBolt!==m.flash){sound.thunder();g.lastBolt=m.flash;}
 }
 function rebuild(){
   run=simulate({scenario:state.scenario,env:state.env,seeds:state.seeds,names,isLand,pair:$('pair').checked});
@@ -351,22 +296,27 @@ function bind(){
   document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{theater?.setMode(button.dataset.view);document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});sound.cue();updatePlayback();}));
   if(!document.body.classList.contains('immersive'))$('forgeButton').after($('gameButton'));
   $('pair').onchange=()=>{state.playing=false;rebuild();};
-  $('freeFly').onclick=async e=>{
-    e.preventDefault();
+  async function openSite(japan=false,point=null){
     if(!theater)await initTheater();
-    if(!theater||theater.failed)return toast('此设备无法启用 3D');
+    if(!theater||theater.failed)return toast('当前设备无法启用三维现场');
     if(!theater.active)set3D(true);
-    if(!theater.enterGame('free'))toast('请选择未消散的系统');
+    let frames=run.frames,storm=map.frame.storms.find(s=>s.id===state.selected);
+    if(japan){
+      const official=officialStorms.find(s=>s.id==='2019278N16165');
+      frames=simulate({seeds:[{kind:'official',official,sourceId:'official:'+official.id}],isLand}).frames;
+      storm=frames[0].storms[0];point={lon:139.75,lat:35.62};
+    }
+    if(!storm)return toast('当前时刻没有展示系统');
+    const {lon,lat}=point||storm;
+    theater.site={frames,storm};map.pickSite=null;theater.enterGame({frames,storm,lon,lat,japan,hour:state.hour});
+  }
+  $('japan').onclick=e=>{e.preventDefault();openSite(true);};
+  $('gameButton').onclick=()=>openSite();
+  $('pinSite').onclick=()=>{
+    theater.exitGame();state.playing=false;updatePlayback();
+    const hour=theater.game.hour,site=theater.site;
+    map.pickSite=p=>theater.enterGame({...site,...p,hour,japan:false});toast('选择观测位置 · Esc 取消');
   };
-  $('perspective').onclick=()=>{const m=theater.game.m;m.cockpit=!m.cockpit;};
-  $('holdFlight').onclick=()=>{const m=theater.game.m;m.paused=!m.paused;};
-  $('sortie').onchange=e=>theater.enterGame(e.target.value);
-  $('gameButton').onclick=async()=>{
-    if(!theater)await initTheater();
-    if(!theater?.active)return toast('请先开启 3D 视图。');
-    if(!theater.enterGame())toast('请在地图选择一场尚未消散的风暴。');
-  };
-  $('gameScan').onclick=()=>theater.game.m.done?theater.enterGame(theater.game.m.mode):theater.game.scan();
   $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
   $('soundButton').addEventListener('click',async()=>{try{if(sound.enabled)sound.disable();else await sound.enable();$('soundButton').textContent=sound.enabled?'声音已开启':'开启声音';$('soundButton').setAttribute('aria-pressed',String(sound.enabled));updatePlayback();}catch(error){toast(`声音未开启：${error.message}`);}});
@@ -404,7 +354,8 @@ function bind(){
   $('namesButton').addEventListener('click',()=>{const used=run.frames[Math.floor(state.hour)].storms.filter(s=>s.name&&!s.custom&&!s.official).map(s=>s.name.en);renderNames(names,used);$('namesDialog').showModal();});
   $('closeNames').addEventListener('click',()=>$('namesDialog').close());
   document.addEventListener('keydown',e=>{
-    if(theater?.game.active)return;
+    if(theater?.game.active){if(e.key==='Escape')theater.exitGame();return;}
+    if(e.key==='Escape')map.pickSite=null;
     if(e.key==='Escape'){
       setCreating(false);
       if(document.body.classList.contains('cinema'))$('cinemaButton').click();

@@ -1,8 +1,8 @@
-import {model} from './world.js?v=88c985405392';
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=88c985405392';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=88c985405392';
-import {PLACES} from './geo.js?v=88c985405392';
-import {StormGame} from './game.js?v=88c985405392';
+import {model} from './world.js?v=56dd5a71ce70';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=56dd5a71ce70';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=56dd5a71ce70';
+import {PLACES} from './geo.js?v=56dd5a71ce70';
+import {StormGame} from './game.js?v=56dd5a71ce70';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -289,7 +289,7 @@ export class StormTheater{
     this.canvas.addEventListener('pointerdown',e=>{if(this.game.active)return;down={x:e.offsetX,y:e.offsetY,yaw:this.yaw,pitch:this.pitch};moved=false;this.canvas.setPointerCapture(e.pointerId);});
     this.canvas.addEventListener('pointermove',e=>{if(!down||this.map.creating)return;const dx=e.offsetX-down.x,dy=e.offsetY-down.y;if(Math.hypot(dx,dy)>5)moved=true;this.yaw=clamp(down.yaw-dx*.005,-1.4,1.4);this.pitch=clamp(down.pitch+dy*.004,.35,1.45);this.dirty=true;});
     this.canvas.addEventListener('pointerup',e=>{
-      if(!moved){const point=this.pick(e.offsetX,e.offsetY);if(point){if(this.map.creating)this.map.onCreate(point.lon,point.lat);else{
+      if(!moved){const point=this.pick(e.offsetX,e.offsetY);if(point){if(this.map.pickSite){const pick=this.map.pickSite;this.map.pickSite=null;down=null;pick(point);return;}if(this.map.creating)this.map.onCreate(point.lon,point.lat);else{
         const found=[...this.storms.values()].find(item=>{const p=this.screen(item.storm.lon,item.storm.lat);return Math.hypot(p.x-e.offsetX,p.y-e.offsetY)<40;});
         if(found){this.map.onSelect(found.storm.id);this.setMode('follow');}else{const p=this.map.project(point.lon,point.lat);this.map.click(point.lon,point.lat,...p);}
       }}}down=null;

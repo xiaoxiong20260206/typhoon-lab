@@ -1,6 +1,6 @@
-import {BOUNDS,PLACES} from './geo.js?v=88c985405392';
-import {clamp,describe,weatherAt} from './rules.js?v=88c985405392';
-import {WeatherRenderer} from './weather.js?v=88c985405392';
+import {BOUNDS,PLACES} from './geo.js?v=56dd5a71ce70';
+import {clamp,describe,weatherAt} from './rules.js?v=56dd5a71ce70';
+import {WeatherRenderer} from './weather.js?v=56dd5a71ce70';
 
 export class PacificMap{
   constructor(canvas,polygons,isLand){
@@ -116,6 +116,7 @@ export class PacificMap{
     this.canvas.addEventListener('keydown',e=>{if(e.key==='Enter'&&this.creating){e.preventDefault();this.onCreate?.(140+(this.frame.storms.length%8)*3,12+Math.floor(this.frame.storms.length/8)%12);}});
   }
   click(lon,lat,x,y){
+    if(this.pickSite){const pick=this.pickSite;this.pickSite=null;pick({lon,lat});return;}
     if(this.creating){this.onCreate?.(lon,lat);return;}
     const hit=this.frame.storms.find(s=>{const p=this.project(s.lon,s.lat);return Math.hypot(p[0]-x,p[1]-y)<28;});
     if(hit){this.onSelect?.(hit.id);return;}
