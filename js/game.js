@@ -1,8 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=5860ed427033';
-import {buildScene} from './impact.js?v=5860ed427033';
-import {PLACES} from './geo.js?v=5860ed427033';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=59434e9ecfcf';
+import {buildScene} from './impact.js?v=59434e9ecfcf';
+import {PLACES} from './geo.js?v=59434e9ecfcf';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=5860ed427033';
+import {distance,radiusAt,windRings} from './rules.js?v=59434e9ecfcf';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -511,10 +511,10 @@ export class StormGame{
    v.gridStress=a.gridStress+f*(b.gridStress-a.gridStress);
    v.cross=a.hits[1];
    v.overlap=a.overlap.load+f*(b.overlap.load-a.overlap.load);
-   for(const k of ['wind','rain','peak','total','pond','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
+   for(const k of ['wind','rain','peak','total','treeLoad','roofLoad','pond','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
    v.dir=a.dir+f*Math.atan2(Math.sin(b.dir-a.dir),Math.cos(b.dir-a.dir));
    v.area=this.follow?(district(v.lon,v.lat)||a.area):a.area;
-   if(a.area!==b.area)v.peak=a.peak;
+   if(a.area!==b.area)for(const key of ['peak','treeLoad','roofLoad'])v[key]=a[key];
    this.locate(v);
    $('traceCursor').style.left=100*this.hour/(this.end||1)+'%';
    const from=['西','西北','北','东北','东','东南','南','西南'][(Math.round(v.dir*4/Math.PI)+8)%8];
