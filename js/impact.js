@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=9767f9c95947';
-import {model} from './world.js?v=9767f9c95947';
+import {clamp} from './rules.js?v=30d400fedb19';
+import {model} from './world.js?v=30d400fedb19';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -24,6 +24,11 @@ export function buildScene(T,models){
   Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,far:200});
   sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.06;
   const water={gust:{value:0},flash:{value:0},day:{value:1},axis:{value:new T.Vector2()},shoreline:{value:0},origin:{value:new T.Vector2()},clock:{value:0},storm:{value:0}};
+  const reflection=new T.WebGLRenderTarget(384,256);
+  const mirror=camera.clone(),direction=new T.Vector3();
+  let mirrorTime=-1,mirrorData,mirrorCam;
+  const clip=[new T.Plane(new T.Vector3(0,1,0),0)];
+  Object.assign(water,{reflectionMap:{value:reflection.texture},mirrorVP:{value:new T.Matrix4()},reflected:{value:0}});
   const sea=new T.Mesh(new T.PlaneGeometry(1300,1300,256,256),new T.ShaderMaterial({
     uniforms:water,
     vertexShader:`uniform vec2 origin,axis;uniform float clock,storm;
@@ -41,6 +46,9 @@ export function buildScene(T,models){
     }`,
     fragmentShader:`uniform float clock,storm,shoreline,day,gust,flash,bridge;
     uniform vec2 axis;
+    uniform sampler2D reflectionMap;
+    uniform mat4 mirrorVP;
+    uniform float reflected;
     varying vec3 p;
     float wave(vec2 q){
       float h=0.;
@@ -76,6 +84,18 @@ export function buildScene(T,models){
       vec2 flow=vec2(dot(axis,p.xy),dot(vec2(-axis.y,axis.x),p.xy));
       float streak=wave(flow*vec2(.036,.53)-vec2(clock*.56,0.));
       float spindrift=smoothstep(.28,.72,streak+.17*spray+.22*p.z)*gust;
+      if(reflected>.5){
+        vec4 hit=mirrorVP*vec4(surface,1.);
+        vec2 uv=.5+.5*hit.xy/max(.001,hit.w)+N.xz*vec2(.055,.11);
+        vec2 edge=min(uv,1.-uv);
+        float fade=smoothstep(.0,.09,min(edge.x,edge.y));
+        vec3 bounce=texture2D(reflectionMap,uv).rgb;
+        c=mix(c,bounce*vec3(.74,.87,.96),fade*(.19+.48*fres)*(1.-storm*.42));
+      }
+      float phase=flow.x*.16-clock*1.32+.35*sin(.3*p.y);
+      float wake=mod(phase-1.24+spray*.21,6.283);
+      float broken=exp(-wake*1.65)*smoothstep(.12,.52,storm)*smoothstep(-.35,.21,spray+a*.45);
+      foam=max(foam,broken);
       c=mix(c,vec3(.78,.87,.88),clamp(foam*(.17+.8*storm)+.54*spindrift,0.,1.));
       c+=vec3(.44,.59,.74)*flash*(.12+fres+.3*foam);
       float rim=pow(clamp(1.-abs(dot(N,V)),0.,1.),2.);
@@ -254,6 +274,17 @@ export function buildScene(T,models){
     for(let i=0;i<5;i++){
       g.fillStyle='#0c182850';g.fillRect(i*51,0,4,c.height);
       g.fillStyle='#d5e6ee88';g.fillRect(i*51+4,0,1,c.height);
+    }
+    for(let row=0;row<floors;row++){
+      const y=row*64;
+      const sheen=g.createLinearGradient(0,y,0,y+50);
+      sheen.addColorStop(0,'#deefff57');sheen.addColorStop(.46,'#95c8df22');sheen.addColorStop(1,'#021c3090');
+      for(let col=0;col<5;col++){
+        const x=col*51+7;
+        g.fillStyle=sheen;g.fillRect(x,y+10,35,38);
+        g.fillStyle='#17243477';g.fillRect(x,y+10,35,4);
+        g.fillStyle='#bed4e390';g.fillRect(x,y+48,36,1);
+      }
     }
     const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
     const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:new T.CanvasTexture(lights),roughness:.49,metalness:.14});
@@ -548,7 +579,11 @@ export function buildScene(T,models){
     const pulse=m.play&&!reduced?Math.exp(-7*(now-(m.flashTime??-100))):0;
     water.flash.value=sky.flash.value=pulse;ambient.intensity+=pulse*.7;
     scene.fog.color.lerp(new T.Color(0xc4d9fa),pulse*.4);
-    if(skyline||m.cam===5)scene.fog.density*=.53;
+    if(skyline||m.cam===5)scene.fog.density*=.53+.16*wet;
+    const veil=wet*(.55+.25*Math.sin(t*.83)+.2*Math.sin(t*1.37));
+    scene.fog.color.lerp(new T.Color(0x657683),veil*day*.6);
+    sun.intensity*=1-.34*veil;
+    ambient.intensity*=1-.15*veil;
     rain.position.copy(camera.position);
     const pos=rain.geometry.attributes.position;
     rain.frustumCulled=false;
@@ -567,6 +602,30 @@ export function buildScene(T,models){
     renderer.shadowMap.enabled=land;
     lens.visible=wet>.05&&!reduced&&m.theater.quality!=='low';
     lens.material.uniforms.weather.value.set(renderer.domElement.width,renderer.domElement.height,t,wet);
+    const reflective=m.coast&&sea.visible&&m.theater.quality!=='low'&&m.cam!==4;
+    water.reflected.value=reflective?1:0;
+    if(reflective&&(!m.play||reduced||mirrorData!==m.data||mirrorCam!==m.cam||Math.abs(t-mirrorTime)>=.1)){
+      mirrorData=m.data;mirrorCam=m.cam;mirrorTime=t;
+      const level=sea.position.y;
+      mirror.copy(camera);
+      mirror.position.y=2*level-camera.position.y;
+      camera.getWorldDirection(direction);direction.y*=-1;
+      mirror.lookAt(direction.add(mirror.position));mirror.updateMatrixWorld();
+      water.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+      const target=renderer.getRenderTarget(),planes=renderer.clippingPlanes,showLens=lens.visible;
+      try{
+        clip[0].constant=-level;
+        renderer.clippingPlanes=clip;
+        sea.visible=rain.visible=lens.visible=false;
+        renderer.shadowMap.enabled=false;
+        renderer.setRenderTarget(reflection);renderer.render(scene,mirror);
+        water.reflected.value=1;
+      }finally{
+        renderer.setRenderTarget(target);renderer.clippingPlanes=planes;
+        renderer.shadowMap.enabled=land;
+        sea.visible=rain.visible=true;lens.visible=showLens;
+      }
+    }
     renderer.render(scene,camera);
     renderer.shadowMap.enabled=shadow;
     return {trees:land?fallen:0,roofs:land?broken:0};

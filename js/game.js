@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=9767f9c95947';
-import {buildScene} from './impact.js?v=9767f9c95947';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=30d400fedb19';
+import {buildScene} from './impact.js?v=30d400fedb19';
 const $=id=>document.getElementById(id);
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';
@@ -104,6 +104,40 @@ export class StormGame{
    };
    const hud=$('gameHud'),plot=$('profilePlot');
    this.captions=true;
+   const voice=document.createElement('button');
+   voice.id='voiceGuide';voice.textContent='中文旁白';voice.setAttribute('aria-pressed','false');
+   $('captionToggle').after(voice);
+   const synth=window.speechSynthesis;
+   this.stopVoice=()=>{
+     if(this.utterance){this.utterance=null;synth.cancel();}
+     this.spoken='';
+   };
+   const unavailable=()=>{
+     this.voice=false;voice.textContent='仅字幕';voice.setAttribute('aria-pressed','false');
+     voice.title='未找到可用的本地中文语音';
+   };
+   this.narrate=()=>{
+     if(!this.voice||!this.play||document.hidden||this.utterance)return;
+     const line=$('stormCaption').textContent;
+     if(!line||line===this.spoken)return;
+     const speaker=synth.getVoices().find(v=>v.localService&&/^zh[-_]CN/i.test(v.lang));
+     if(!speaker)return unavailable();
+     const u=new SpeechSynthesisUtterance(line);
+     this.utterance=u;this.spoken=line;
+     u.voice=speaker;u.lang=speaker.lang;u.rate=1.04;u.volume=.78;
+     u.onend=()=>{if(this.utterance===u)this.utterance=null;};
+     u.onerror=()=>{if(this.utterance===u){this.utterance=null;unavailable();}};
+     synth.speak(u);
+   };
+   if(!synth||!window.SpeechSynthesisUtterance){unavailable();voice.disabled=true;}
+   else synth.getVoices();
+   voice.onclick=()=>{
+     this.voice=!this.voice;
+     voice.setAttribute('aria-pressed',String(this.voice));
+     voice.textContent=this.voice?'关闭旁白':'中文旁白';
+     if(this.voice)this.narrate();else this.stopVoice();
+   };
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stopVoice();});
    $('captionToggle').onclick=()=>{
      this.captions=!this.captions;
      $('captionToggle').setAttribute('aria-pressed',this.captions);
@@ -151,6 +185,7 @@ export class StormGame{
    this.notify();return true;
  }
  configure(point){
+   this.stopVoice();
    this.auto=false;
    this.motionTime=this.driftX=this.driftZ=0;
    this.captionUntil=0;
@@ -208,6 +243,10 @@ export class StormGame{
    this.coord=v.lon.toFixed(2)+'°E · '+Math.abs(v.lat).toFixed(2)+(v.lat<0?'°S':'°N');
  }
  exit(){
+   this.stopVoice();
+   this.voice=false;
+   $('voiceGuide').setAttribute('aria-pressed','false');
+   if(!$('voiceGuide').disabled)$('voiceGuide').textContent='中文旁白';
    if(!this.active)return;
    this.active=false;this.notify();
    if(!this.theater.renderer.getContext().isContextLost()){
@@ -220,6 +259,7 @@ export class StormGame{
    this.motionTime+=this.motionStep;
    if(this.play)this.hour=Math.min(this.end,this.hour+dt*.7*rate);
    if(this.hour>=this.end)this.play=false;
+   if(!this.play)this.stopVoice();
    if(this.play)this.still=null;
    else{
      const last=this.still;
@@ -258,6 +298,7 @@ export class StormGame{
      this.captionUntil=now+3600;this.captionEye=inEye;
    }
    this.swell=v.swell;
+   this.narrate();
    $('localWind').textContent=v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h';
    $('damage').textContent=this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs:this.follow?'':' · 外海');
    $('localTime').textContent='+'+this.hour.toFixed(1)+'h';
