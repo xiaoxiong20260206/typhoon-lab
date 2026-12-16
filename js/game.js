@@ -1,35 +1,46 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry} from './rules.js?v=9f1a644d4ee9';
-import {buildScene} from './impact.js?v=9f1a644d4ee9';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=31e8b0002434';
+import {buildScene} from './impact.js?v=31e8b0002434';
 const $=id=>document.getElementById(id);
 export function observe(frames,ids,storm,point,isLand){
   const peaks=new Map(),events=[];
-  let peak=0,total=0,lastLand=false;
+  let peak=0,total=0,lastLand,accum=0,lastRain=0,swell=0,dir=0;
+  const origin=point?null:frames.find(f=>f.storms.some(s=>s.sourceId===storm.sourceId))?.storms.find(s=>s.sourceId===storm.sourceId);
   const data=frames.map(({storms},hour)=>{
     const target=storms.find(s=>s.sourceId===storm.sourceId);
-    const s=target||storm;
+    const s=target||origin||storm;
     const lon=point?.lon??s.lon,lat=point?.lat??s.lat;
     const land=isLand(lon,lat);
     const coast=Array.from({length:8},(_,i)=>i*Math.PI/4).some(a=>isLand(lon+.22*Math.cos(a),lat+.22*Math.sin(a))!==land);
-    if(!point&&target&&target.status!=='dissipated'&&hour&&land!==lastLand)
+    if(!point&&target&&target.status!=='dissipated'&&lastLand!==undefined&&land!==lastLand)
       events.push({hour,label:land?'登陆':'出海'});
-    lastLand=land;
+    if(target)lastLand=land;
     const hits=[];
-    let rain=0;
+    let rain=0,eye=false;
     for(const t of storms){
       if(point?!ids.has(t.sourceId):t!==target)continue;
       const x=point?lon:t.lon+eyeRadius(t)*asymmetry(0,t)/(111.2*Math.cos(t.lat*Math.PI/180));
       const w=weatherAt(t,x,lat);
       rain+=w.rain;
+      const east=(x-t.lon)*Math.cos(t.lat*Math.PI/180),north=lat-t.lat;
+      const radius=111.2*Math.hypot(east,north)/asymmetry(Math.atan2(north,east),t);
+      if(point&&t.status==='tropical'&&t.wind>=32.7&&radius<eyeRadius(t)*.65)eye=true;
       if(!w.wind&&!w.rain)continue;
-      const hit={name:displayName(t),wind:w.wind,id:t.sourceId,dir:Math.atan2(x-t.lon,lat-t.lat)};
+      const hit={name:displayName(t),wind:w.wind,id:t.sourceId,dir:Math.atan2(-east,-north)-.22};
       hits.push(hit);
       if(point&&w.wind>(peaks.get(hit.id)?.wind||0))peaks.set(hit.id,{hour,label:hit.name,wind:w.wind});
     }
     hits.sort((a,b)=>b.wind-a.wind);
     const wind=hits[0]?.wind||0;
     peak=point?Math.max(peak,wind):wind;
-    total=point?total*.92+rain:rain*3;
-    return {wind,rain,peak,total,lon,lat,land,coast,hits,dir:hits[0]?.dir||0,
+    // World axes: +X east, -Z north. Retain wave energy through a short lull.
+    if(wind)dir=hits[0].dir;
+    swell=Math.max(wind,swell*.84);
+    const interval=hour?(lastRain+rain)/2:0;
+    accum+=interval;
+    lastRain=rain;
+    total=point?total*.88+interval:rain*3;
+    return {wind,rain,peak,total,lon,lat,land,coast,hits,dir,eye,swell,accum,
+      grade:target?describe(target).name:'待生成',pressure:target?.pressure,
       terrain:coast?.5:land?1:0,status:target?.status};
   });
   return {data,events:point?[...peaks.values()].sort((a,b)=>a.hour-b.hour):events};
@@ -39,8 +50,18 @@ export function series(frames,id,lon,lat){
 }
 export class StormGame{
  constructor(theater,map,notify){
-   this.theater=theater;this.map=map;this.notify=notify;this.active=false;
-   const hud=$('gameHud');
+   this.theater=theater;this.map=map;this.notify=notify;this.active=false;this.rate=1;
+   $('siteRate').onclick=()=>{
+     this.rate=({1:4,4:12,12:.25,.25:1})[this.rate];
+     $('siteRate').textContent=this.rate+'×';
+   };
+   const hud=$('gameHud'),plot=$('profilePlot');
+   plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);plot.onpointermove(e);};
+   plot.onpointermove=e=>{
+     if(!plot.hasPointerCapture(e.pointerId))return;
+     const box=plot.getBoundingClientRect();
+     this.play=false;this.hour=clamp((e.clientX-box.left)/box.width,0,1)*this.end;
+   };
    $('localHour').oninput=e=>{this.hour=+e.target.value;this.play=false;};
    $('localPlay').onclick=()=>{if(this.hour>=this.end)this.hour=0;this.play=!this.play;};
    $('peakWind').onclick=()=>{this.hour=this.peakTime;this.play=false;};
@@ -73,7 +94,29 @@ export class StormGame{
    this.follow=!point;
    const {data,events}=observe(frames,ids,storm,point,(x,y)=>this.map.isLand(x,y));
    this.data=data;this.end=data.length-1;
-   this.peakTime=data.reduce((best,v,i)=>v.wind>data[best].wind?i:best,0);
+   const maxAt=key=>data.reduce((best,v,i)=>v[key]>data[best][key]?i:best,0);
+   this.peakTime=maxAt('wind');
+   $('peakWind').disabled=!data[this.peakTime].wind;
+   const wet=maxAt('rain');
+   if(data[wet].rain)events.push({hour:wet,label:'雨最强'});
+   for(const [hour,v] of data.entries()){
+     const prev=data[hour-1];
+     if(point){
+       if(v.eye&&!prev?.eye)events.push({hour,label:'进入眼区'});
+       if(prev?.eye&&!v.eye)events.push({hour,label:'离开眼区'});
+       if(v.wind>=13.9&&!(prev?.wind>=13.9))events.push({hour,label:'起七级风'});
+       if(v.wind<13.9&&prev?.wind>=13.9)events.push({hour,label:'降至七级以下'});
+     }else if(v.status&&prev?.status!==v.status){
+       events.push({hour,label:!prev?.status?'生成':v.grade});
+     }
+   }
+   events.sort((a,b)=>a.hour-b.hour);
+   $('passages').scrollLeft=0;
+   const ceiling=Math.max(10,Math.ceil(Math.max(data[wet].rain,data[this.peakTime].wind)/10)*10);
+   for(const key of ['wind','rain']){
+     $('trace-'+key).setAttribute('points',data.map((v,i)=>[640*i/(this.end||1),46-43*v[key]/ceiling].join(',')).join(' '));
+   }
+   $('traceScale').textContent='0–'+ceiling;
    $('localHour').max=this.end;
    $('followSite').setAttribute('aria-pressed',this.follow);
    $('lockSite').setAttribute('aria-pressed',!this.follow);
@@ -84,6 +127,7 @@ export class StormGame{
      b.onclick=()=>{this.hour=hour;this.play=false;};
      return b;
    }));
+   this.hour=clamp(this.hour,0,this.end);
    this.locate(data[Math.floor(this.hour)]);
  }
  locate(v){
@@ -99,25 +143,30 @@ export class StormGame{
    }
  }
  update(dt,reduced){
-   if(this.play)this.hour=Math.min(this.end,this.hour+dt*.7);
+   if(this.play)this.hour=Math.min(this.end,this.hour+dt*.7*this.rate);
    if(this.hour>=this.end)this.play=false;
    const i=Math.floor(this.hour),a=this.data[i],b=this.data[Math.min(i+1,this.end)],f=this.hour-i;
    const v={};
-   for(const k of ['wind','rain','peak','total','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
+   for(const k of ['wind','rain','peak','total','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
    v.dir=a.dir+f*Math.atan2(Math.sin(b.dir-a.dir),Math.cos(b.dir-a.dir));
    this.locate(v);
+   $('traceCursor').style.left=100*this.hour/(this.end||1)+'%';
+   const from=['西','西北','北','东北','东','东南','南','西南'][(Math.round(v.dir*4/Math.PI)+8)%8];
+   const phase=this.follow?a.grade+(a.pressure&&a.status!=='dissipated'?' · 中心 '+Math.round(a.pressure)+' hPa':''):
+     (a.eye?'模拟眼区 · ':'')+'累计降雨 '+v.accum.toFixed(1)+' mm';
+   $('sitePhase').textContent=phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级');
    const {storm,japan,ids}=this.site;
    $('siteTitle').textContent=this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
      (japan&&this.site.point.lon===v.lon?'东京湾 · 2019 ':'定点 · ')+ids.size+' 场台风';
    $('contributors').textContent=this.follow?(this.coast?'近岸':this.city?'内陆':'外海'):
-     a.hits.map(h=>h.name+' '+h.wind.toFixed(1)+' m/s').join(' · ')||'当前无风暴影响';
+     a.hits.slice(0,2).map(h=>h.name+' '+h.wind.toFixed(1)+' m/s').join(' · ')||'当前无风暴影响';
    this.wind=v.wind;
    this.damage=this.render(this.theater.renderer,this,v,reduced);
    $('localWind').textContent=v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h';
    $('damage').textContent=this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs:this.follow?'':' · 外海');
    $('localTime').textContent='+'+this.hour.toFixed(1)+'h';
    $('localHour').value=this.hour;
-   $('localPlay').textContent=this.play?'暂停':'播放';
+   $('localPlay').textContent=this.play?'暂停':this.hour>=this.end?'重播':'播放';
    this.notify();
  }
  get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,city:this.city};}

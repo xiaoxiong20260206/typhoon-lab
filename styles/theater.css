@@ -62,7 +62,8 @@ body.game-active #mapStage{position:fixed;inset:0;width:100%;height:100dvh;min-h
 body.immersive #chooseSite{position:absolute;display:flex;align-items:center;justify-content:center;right:24px;bottom:26px;min-height:46px;padding:0 20px;background:linear-gradient(#a2ffdc,#54d7c5);color:#002f32;border-radius:7px;box-shadow:0 4px #267b78,0 12px 20px #02182588;font-weight:bold;z-index:5;text-decoration:none}
 body.immersive #stormSummary,body.immersive #sceneActions{box-shadow:inset 0 1px #aee4ff55,0 5px 0 #061925,0 20px 36px #0006;backdrop-filter:blur(12px)}
 
-#gameHud{isolation:isolate}
+#gameHud{isolation:isolate;z-index:2}
+.game-active .map-stage:after{display:none}
 
 
 
@@ -91,5 +92,22 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #passages button{touch-action:pan-x;color:#9ef4df;max-width:220px;text-overflow:ellipsis;overflow:hidden}
 #gameHud header div{min-width:0;overflow-wrap:anywhere}
 #contributors{display:block;max-width:65vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#gameHud footer{gap:2px}
+#gameHud footer{gap:2px;min-width:0}
+#gameHud{font-variant-numeric:tabular-nums;--wind:#f5b832;--rain:#22d4e5}
+#gameHud #profileLegend{font-size:12px;color:#cbd5e1;background:#0f172a;padding:2px 8px;border-radius:6px 6px 0 0}
+#profileLegend span:first-child{color:var(--wind)}
+#profileLegend span:nth-child(2){color:var(--rain)}
+#traceScale{margin-left:auto}
+#profilePlot{position:relative;background:#0f172a;touch-action:none;height:48px;cursor:crosshair}
+#profilePlot svg{width:100%;height:100%;fill:none}
+#profilePlot polyline{vector-effect:non-scaling-stroke;stroke-width:2}
+#trace-wind{stroke:var(--wind)}
+#trace-rain{stroke:var(--rain);stroke-dasharray:4 2}
+#traceCursor{position:absolute;top:0;bottom:0;border-left:2px solid #f1f5f9}
+#gameHud button:hover:not(:disabled){border-color:#f5b832}
+#gameHud :focus-visible{outline:2px solid #22d4e5}
+#gameHud #passages button{flex:none;max-width:none}
+#localHour{min-height:44px}
+#gameHud header div{background:#031521cc;padding:6px 10px;border-radius:6px}
+@media(max-height:540px){#gameHud #profileLegend,#gameHud #profilePlot{display:none}}
 @media(max-height:510px){#gameHud footer{display:grid;grid-template-columns:1fr 1fr}#gameHud footer div,#gameHud #passages{grid-column:1/-1}#gameHud footer small{display:none}#gameHud nav button{padding:3px;font-size:12px}}

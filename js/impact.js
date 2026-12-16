@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=9f1a644d4ee9';
-import {model} from './world.js?v=9f1a644d4ee9';
+import {clamp} from './rules.js?v=31e8b0002434';
+import {model} from './world.js?v=31e8b0002434';
 export function buildScene(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
   scene.background=new T.Color();scene.fog=new T.FogExp2(0x7893a0,.01);
@@ -73,7 +73,15 @@ export function buildScene(T,models){
     const puff=new T.Sprite(new T.SpriteMaterial({fog:false,map:texture,depthWrite:false,color:new T.Color().setScalar(.18+h*.71)}));
     puff.position.set(Math.cos(a)*r,i<160?h*1.8:1.3+h,Math.sin(a)*r);puff.scale.setScalar(i<160?1.05:2.4);wall.add(puff);
   }
+  // Low scud beneath the upper deck, advected along the local flow.
+  const scud=new T.Group();scene.add(scud);
+  for(let i=0;i<72;i++){
+    const puff=new T.Sprite(new T.SpriteMaterial({map:texture,depthWrite:false,fog:false}));
+    puff.scale.set(95+i%7*12,21+i%9*4,1);
+    scud.add(puff);
+  }
   const drops=[];
+  const wrap=(x,size)=>x-size*Math.floor(x/size);
   for(let i=0;i<650;i++){
     const x=Math.random()*32-16,y=Math.random()*20,z=-Math.random()*24+6;
     drops.push(x,y,z,x+.15,y-.64,z);
@@ -180,37 +188,42 @@ export function buildScene(T,models){
   const boat=model(T,models.boat);scene.add(boat);
   return (renderer,m,v,reduced)=>{
     const t=reduced?0:m.hour*3,stress=clamp(v.wind/46,0,1);
+    const dx=Math.cos(v.dir),dz=Math.sin(v.dir),waves=clamp(v.swell/46,0,1);
     const land=m.city,seaOnly=!land;
     city.visible=land;inland.visible=!m.coast;
     sea.visible=boat.visible=seaOnly||m.coast;
     water.axis.value.set(Math.cos(v.dir),-Math.sin(v.dir));water.shoreline.value=m.coast?1:0;
-    water.clock.value=t;water.storm.value=stress;
-    sea.position.y=stress*1.3-.3;
+    water.clock.value=t;water.storm.value=waves;
+    sea.position.y=waves*1.3-.3;
     flood.material.normalMap=ripples;ripples.offset.set(t*.07,t*.03);
     flood.material.normalScale.set(.15,.15);
-    flood.position.y=1.1+v.total*.004+stress*.48;
-    boat.position.set(9,sea.position.y+Math.sin(t)*stress,17);
-    boat.rotation.z=Math.sin(t*2)*stress*.6;
+    flood.position.y=1.1+Math.min(1.3,v.total*.004)+waves*.48;
+    boat.position.set(9,sea.position.y+Math.sin(t)*waves,17);
+    boat.rotation.z=Math.sin(t*2)*waves*.6;
 
     if(!m.follow&&m.damageSeries!==m.data){
       m.damageSeries=m.data;
       for(const item of [...trees,...roofs]){
         const i=m.data.findIndex(v=>v.peak>=item.limit);
+        item.direction=m.data[i]?.dir??0;
         item.start=i<=0?(i<0?Infinity:0):i-1+(item.limit-m.data[i-1].peak)/(m.data[i].peak-m.data[i-1].peak);
       }
     }
     let fallen=0,broken=0;
-    for(const {pivot,x,z,limit,start} of trees){
+    for(const {pivot,x,z,limit,start,direction} of trees){
       const k=m.follow?clamp((v.wind-limit)/9,0,1):clamp((m.hour-start)/1.2,0,1);
       if(k>0)fallen++;
-      pivot.rotation.z=-1.53*k-(1-k)*stress*(.32+.13*Math.sin(5*t+z));
-      pivot.position.set(x+k*3,1.5+Math.sin(k*Math.PI)*3,z);
+      const fall=m.follow?v.dir:direction;
+      const bend=(1-k)*stress*(.32+.13*Math.sin(5*t+z));
+      pivot.rotation.set(bend*dz+1.53*k*Math.sin(fall),0,-bend*dx-1.53*k*Math.cos(fall));
+      pivot.position.set(x,1.5,z);
     }
-    for(const {roof,base,x,h,z,limit,start} of roofs){
+    for(const {roof,base,x,h,z,limit,start,direction} of roofs){
       const k=m.follow?clamp((v.wind-limit)/12,0,1):clamp((m.hour-start)/1.8,0,1);
       if(k>0)broken++;
       roof.rotation.set(k*6.28,k*2,k*3.14);
-      roof.position.set(x+18*k,1.7+h*(1-k)+15*Math.sin(k*Math.PI),z+8*k);
+      const fall=m.follow?v.dir:direction;
+      roof.position.set(x+18*k*Math.cos(fall),1.7+h*(1-k)+15*Math.sin(k*Math.PI),z+18*k*Math.sin(fall));
       const collapse=clamp((v.peak-limit-13)/13,0,1);
       base.scale.y=h*(1-collapse*.7);
       base.position.y=1.5+base.scale.y*.5;
@@ -219,11 +232,20 @@ export function buildScene(T,models){
     scraps.forEach((obj,i)=>{
       obj.visible=land&&v.wind>17+i*.23;
       const f=(i*.618+t*.34)%1;
-      obj.position.set(f*95-50,2+(i%16)*Math.sin(f*Math.PI),i%39-27);
+      const along=f*95-50,across=i%39-19;
+      obj.position.set(along*dx-across*dz,2+(i%16)*Math.sin(f*Math.PI),along*dz+across*dx-12);
       obj.rotation.set(t*4+i,i+t,t*2);
     });
     scene.background.setHex(0xc1dfed).lerp(new T.Color(0x455569),stress);
     scene.fog.color.copy(scene.background);scene.fog.density=.004+.009*stress;sun.intensity=1.7-stress*.97;
+    const cloud=clamp(.45*stress+v.rain/40,0,1);
+    scene.fog.density+=cloud*.006;
+    scud.children.forEach((p,i)=>{
+      const distance=wrap(i*137+t*2,460)-230,side=i*79%440-220;
+      p.position.set(dx*distance-dz*side,49+i%8*4-23*cloud,dz*distance+dx*side);
+      p.material.color.setScalar(.88-cloud*.78+i%5*.023);
+      p.material.opacity=(.24+.51*cloud)*(1-Math.pow(distance/230,6));
+    });
     wall.scale.setScalar(210);wall.position.y=35;wall.rotation.y=t*.023;
     wall.children.forEach(p=>p.material.opacity=.21+stress*.36);
 
@@ -232,13 +254,23 @@ export function buildScene(T,models){
     const shore=Math.min(1,v.terrain*2);
     city.position.z=-165*(1-shore)**2;
     const targetZ=14-26*shore;
-    const dz=Math.max(12,z)+shore*(z+12-Math.max(12,z));
+    const offsetZ=Math.max(12,z)+shore*(z+12-Math.max(12,z));
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
-    camera.position.set((x*Math.cos(angle)+dz*Math.sin(angle))*m.zoom,y, targetZ+(dz*Math.cos(angle)-x*Math.sin(angle))*m.zoom);
+    camera.position.set((x*Math.cos(angle)+offsetZ*Math.sin(angle))*m.zoom,y, targetZ+(offsetZ*Math.cos(angle)-x*Math.sin(angle))*m.zoom);
     water.origin.value.set(camera.position.x,-camera.position.z);
     camera.lookAt(0,1+4*shore,targetZ);
-    rain.position.copy(camera.position);rain.rotation.order='YXZ';rain.rotation.y=angle;rain.rotation.z=-stress*.62;
-    rain.position.y-=5+t*9%4;
+    rain.position.copy(camera.position);
+    const pos=rain.geometry.attributes.position;
+    rain.frustumCulled=false;
+    for(let j=0;j<drops.length;j+=6){
+      const speed=8+j%11*.5;
+      const drift=t*speed*stress*1.6;
+      const x=wrap(drops[j]+drift*dx,36)-18,z=wrap(drops[j+2]+drift*dz,36)-18;
+      const y=wrap(drops[j+1]-t*speed,20)-10;
+      pos.setXYZ(j/3,x,y,z);
+      pos.setXYZ(j/3+1,x+dx*stress*.76,y-.47,z+dz*stress*.76);
+    }
+    pos.needsUpdate=true;
     rain.material.opacity=reduced?0:Math.min(.44,v.rain*.018);
     const shadow=renderer.shadowMap.enabled;
     renderer.shadowMap.enabled=land;
