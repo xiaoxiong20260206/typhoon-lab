@@ -1,5 +1,18 @@
-import {clamp} from './rules.js?v=99057a575898';
-import {model} from './world.js?v=99057a575898';
+import {clamp} from './rules.js?v=610dcfdba322';
+import {model} from './world.js?v=610dcfdba322';
+// Match the displaced sea vertex in world coordinates (+Z points south).
+export function waveHeight(x,z,t,s,dir){
+  const ax=Math.cos(dir),ay=-Math.sin(dir);
+  let u=x,v=-z,phase;
+  for(let i=0;i<4;i++){
+    phase=(ax*u+ay*v)*.16-t*1.32+.35*Math.sin(.3*v);
+    const offset=.72*s*Math.cos(phase);
+    u=x+ax*offset;v=-z+ay*offset;
+  }
+  const h=(.24+.65*s)*(Math.sin(u*.29+t*1.8)+.6*Math.sin(v*.45+u*.11-t*2.3));
+  return h+s*(.22*Math.sin(u*.71+v*.57+t*2.7)+.14*Math.sin(-u*.94+v*1.2+t*3.2)
+    +.18*h*h+.96*Math.sin(phase)+.18*Math.sin(2*phase));
+}
 export function buildScene(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
   scene.background=new T.Color();scene.fog=new T.FogExp2(0x7893a0,.01);
@@ -81,13 +94,13 @@ export function buildScene(T,models){
     puff.scale.set(95+i%7*12,21+i%9*4,1);
     scud.add(puff);
   }
-  const sky={time:{value:0},eye:{value:0},cover:{value:0},day:{value:1},flash:{value:0}};
+  const sky={layers:{value:12},time:{value:0},eye:{value:0},cover:{value:0},day:{value:1},flash:{value:0}};
   const dome=new T.Mesh(new T.SphereGeometry(540,36,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:sky,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 ray;
-    uniform float time,eye,cover,day,flash;
+    uniform float time,eye,cover,day,flash,layers;
     float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     float noiseField(vec2 p){
       vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
@@ -100,11 +113,29 @@ export function buildScene(T,models){
       vec2 q=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p*3.;
       float f=0.,amp=.53;
       for(int i=0;i<5;i++){f+=amp*noiseField(q+time*.032);amp*=.51;q=q*2.13+3.7;}
-      float wall=smoothstep(.095,.21,length(p)+.17*(f-.5));
-      float mass=mix(smoothstep(.16,.93,f+cover*.33),wall,eye);
       vec3 blue=mix(vec3(.77,.86,.92),vec3(.11,.46,.82),max(0.,r.y));
-      vec3 cloud=vec3(.9,.93,.95)*(.48+f*.89-.45*cover-.11*wall+.15*eye*sin(35.*length(p)+f*7.));
-      vec3 c=mix(blue,cloud,mass)*mix(vec3(.1,.16,.26),vec3(1.),day);
+      vec3 cloud=vec3(.9,.93,.95)*(.44+f*.89-.45*cover);
+      vec3 c=mix(blue,cloud,smoothstep(.16,.93,f+cover*.33));
+      if(eye>.001&&r.y>.35){
+        vec3 light=vec3(0.);
+        float trans=1.;
+        for(int i=0;i<12;i++){
+          if(float(i)>=layers)break;
+          float h=float(i)/(layers-1.);
+          float a=h*1.6-time*.027;
+          vec2 uv=mat2(cos(a),sin(a),-sin(a),cos(a))*p*(1.+h*2.);
+          float detail=noiseField(uv*8.+h*2.)+.42*noiseField(uv*29.-h)+.21*noiseField(uv*64.);
+          float edge=length(uv)-.24-.12*h+.125*(detail-.8);
+          float density=.68*smoothstep(-.035,.068,edge);
+          float sun=clamp(.5+.8*(uv.x-uv.y),0.,1.);
+          vec3 shade=mix(vec3(.15,.21,.29),vec3(1.,.98,.92),clamp(.05+.47*h+.36*detail+.24*sun,0.,1.));
+          light+=trans*density*shade;
+          trans*=1.-density;
+          if(trans<.025)break;
+        }
+        c=mix(c,light+trans*blue,eye*smoothstep(.35,.72,r.y));
+      }
+      c*=mix(vec3(.1,.16,.26),vec3(1.),day);
       gl_FragColor=vec4(c+flash*vec3(.55,.68,.88)*f,1.);
     }`
   }));
@@ -284,9 +315,12 @@ export function buildScene(T,models){
     flood.material.normalMap=ripples;ripples.offset.set(t*.07,t*.03);
     flood.material.normalScale.set(.15,.15);
     flood.position.y=m.follow?1.1+Math.min(1.3,v.total*.004)+waves*.48:1.46+Math.min(1.45,v.pond*.004);
-    boat.position.set(9,sea.position.y+Math.sin(t)*waves,17);
-    boat.rotation.z=Math.sin(t*2)*waves*.38;
-    boat.rotation.x=Math.sin(t*1.32-1)*waves*.27;
+    const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir);
+    const port=surface(8,17),starboard=surface(10,17);
+    const bow=surface(9,15),stern=surface(9,19);
+    boat.position.set(9,sea.position.y+(port+starboard+bow+stern)*.25,17);
+    boat.rotation.z=Math.atan2(starboard-port,2);
+    boat.rotation.x=Math.atan2(bow-stern,4);
 
     if(m.damageSeries!==m.data){
       m.damageSeries=m.data;
@@ -372,6 +406,7 @@ export function buildScene(T,models){
     camera.lookAt(0,skyline?(sh.visible?12:8):1+4*shore,targetZ);
     if(m.cam===4)camera.lookAt(camera.position.x,155,camera.position.z-5);
     dome.position.copy(camera.position);
+    sky.layers.value=m.theater.quality==='low'?6:12;
     sky.time.value=t;sky.day.value=day;
     sky.cover.value=cloud;sky.eye.value=v.eye;
     const now=performance.now()/1000;

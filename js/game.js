@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=99057a575898';
-import {buildScene} from './impact.js?v=99057a575898';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=610dcfdba322';
+import {buildScene} from './impact.js?v=610dcfdba322';
 const $=id=>document.getElementById(id);
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';

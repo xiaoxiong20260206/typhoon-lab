@@ -1,6 +1,6 @@
-import {clamp,describe} from './rules.js?v=99057a575898';
-import {DEFAULT_NAMES} from './names.js?v=99057a575898';
-import {cleanCustomName} from './naming.js?v=99057a575898';
+import {clamp,describe} from './rules.js?v=610dcfdba322';
+import {DEFAULT_NAMES} from './names.js?v=610dcfdba322';
+import {cleanCustomName} from './naming.js?v=610dcfdba322';
 
 export const DEFAULT_ENV=Object.freeze({sst:29.5,shear:9,cold:65,size:1.2});
 export const SCENARIOS=Object.freeze({
