@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=1fcd0b13bb69';
-import {summaryName,displayName,asymmetry} from './rules.js?v=1fcd0b13bb69';
-import {makeLandTest} from './geo.js?v=1fcd0b13bb69';
-import {localizeNames} from './names.js?v=1fcd0b13bb69';
-import {PacificMap} from './map.js?v=1fcd0b13bb69';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=1fcd0b13bb69';
-import {bindForge} from './forge.js?v=1fcd0b13bb69';
-import {bindStormLibrary} from './library.js?v=1fcd0b13bb69';
-import {StormSound} from './sound.js?v=1fcd0b13bb69';
-import {initShell} from './shell.js?v=1fcd0b13bb69';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=1fcd0b13bb69';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=1fcd0b13bb69';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=5860ed427033';
+import {summaryName,displayName,asymmetry} from './rules.js?v=5860ed427033';
+import {makeLandTest} from './geo.js?v=5860ed427033';
+import {localizeNames} from './names.js?v=5860ed427033';
+import {PacificMap} from './map.js?v=5860ed427033';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=5860ed427033';
+import {bindForge} from './forge.js?v=5860ed427033';
+import {bindStormLibrary} from './library.js?v=5860ed427033';
+import {StormSound} from './sound.js?v=5860ed427033';
+import {initShell} from './shell.js?v=5860ed427033';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=5860ed427033';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=5860ed427033';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=1fcd0b13bb69').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=5860ed427033').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -86,7 +86,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=1fcd0b13bb69');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=5860ed427033');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -361,6 +361,43 @@ function bind(){
     };
   }
   $('gameButton').onclick=()=>openSite();
+  const dialog=$('overlapDialog'),list=$('hotspots'),status=$('scanStatus');
+  document.body.append(dialog);
+  let scan=0;
+  dialog.onclose=()=>scan++;
+  $('findOverlap').onclick=$('mapOverlap').onclick=async e=>{
+    e.preventDefault();
+    const token=++scan,ids=new Set(state.visibleStorms),frames=run.frames;
+    if(theater?.game.active)theater.game.play=false;
+    state.playing=false;updatePlayback();
+    list.replaceChildren();dialog.showModal();
+    if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
+    status.textContent='正在逐小时比较城市与海岛…';
+    try{
+      const {stations,observe,bestWindow}=await import('./game.js?v=5860ed427033');
+      const ranked=[],storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
+      let tick=performance.now();
+      for(const point of stations){
+        if(token!==scan||!dialog.open)return;
+        const best=bestWindow(observe(frames,ids,storm,point,()=>false).data);
+        if(best)ranked.push({...point,...best});
+        if(performance.now()-tick>16){
+          await new Promise(resolve=>setTimeout(resolve,0));tick=performance.now();
+        }
+      }
+      if(token!==scan||!dialog.open)return;
+      status.textContent='地图已选 '+ids.size+' 场 · '+stations.length+' 个站点'+(ranked.length?' · '+ranked.length+' 处有叠加':'均未出现明显的同时影响');
+      for(const site of ranked.sort((a,b)=>b.score-a.score).slice(0,5)){
+        const {hour,start,end,name,count,wind,rain}=site;
+        const row=document.createElement('button'),title=document.createElement('strong');
+        title.textContent=name+' · +'+hour+'h 峰值　'+count+'/'+ids.size+' 场 ↗';
+        row.append(title,'合成风 '+wind.toFixed(1)+' m/s · 雨强 '+rain.toFixed(1)+' mm/h',
+          document.createElement('br'),'叠加时段 +'+start+'h'+(end===start?'':' 至 +'+end+'h'));
+        row.onclick=()=>{dialog.close();openSite(null,site);};
+        list.append(row);
+      }
+    }catch{status.textContent='站点计算失败，请关闭后重试。';}
+  };
   $('chooseSite').onclick=$('pinSite').onclick=e=>{
     e.preventDefault();
     const hour=theater?.game.active&&!theater.game.site.example?theater.game.hour:state.hour;
@@ -421,6 +458,7 @@ function bind(){
   $('namesButton').addEventListener('click',()=>{const used=run.frames[Math.floor(state.hour)].storms.filter(s=>s.name&&!s.custom&&!s.official).map(s=>s.name.en);renderNames(names,used);$('namesDialog').showModal();});
   $('closeNames').addEventListener('click',()=>$('namesDialog').close());
   document.addEventListener('keydown',e=>{
+    if(dialog.open)return;
     if(theater?.game.active){if(e.key==='Escape'&&!$('stationDialog').open)theater.exitGame();return;}
     if(e.key==='Escape')map.pickSite=null;
     if(e.key==='Escape'){

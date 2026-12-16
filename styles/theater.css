@@ -151,6 +151,18 @@ body.game-active #mapStage #chooseSite{display:none!important}
   #radarTargets{min-height:0}
 }
 #stationDialog button{touch-action:manipulation}
+body.immersive #mapOverlap{position:absolute;display:flex;align-items:center;right:24px;bottom:166px;min-height:44px;padding:0 20px;border:1px solid #ffc67a;background:#102534;color:#ffda99;border-radius:7px;z-index:5;text-decoration:none;font-weight:bold}
+body.game-active #mapStage #mapOverlap{display:none!important}
+@media(max-width:800px){body.immersive #mapOverlap{right:14px;top:211px;bottom:auto;padding:0 12px}}
+#overlapDialog{width:min(420px,94vw);max-height:86dvh;overflow:auto;color:#edf9ff;background:#0a202c;border:1px solid #50707f;border-radius:8px;padding:16px;touch-action:pan-y}
+#overlapDialog::backdrop{background:#020b14a8}
+#overlapDialog form{display:flex;align-items:center;justify-content:space-between;font-size:18px}
+#overlapDialog form button{min-width:44px;min-height:44px;font-size:20px}
+#overlapDialog small,#scanStatus{display:block;color:#bbd2da;line-height:1.5;margin:8px 0}
+#hotspots button{display:block;width:100%;height:auto;text-align:left;padding:10px 12px;line-height:1.5;margin:6px 0;background:#102e3c;color:#d4e6ed;border:1px solid #345463;white-space:normal;font-size:14px}
+#hotspots strong{display:block;color:#86edd7;font-size:16px}
+#hotspots button:first-child strong,#findOverlap{color:#ffd089}
+#hotspots button:hover,#hotspots button:focus-visible{border-color:#86edd7;background:#164051}
 @media(max-height:540px){#gameHud #impactStrip:not([hidden]){display:none}}
 #gameHud.clear-view footer,#gameHud.clear-view header div{display:none}
 #gameHud.clear-view header{justify-content:flex-end;background:none}

@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=1fcd0b13bb69';
-import {model} from './world.js?v=1fcd0b13bb69';
+import {clamp} from './rules.js?v=5860ed427033';
+import {model} from './world.js?v=5860ed427033';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -187,6 +187,10 @@ export function buildScene(T,models){
   const breakers=Array.from({length:54},()=>{
     const mist=new T.Sprite(new T.SpriteMaterial({map:texture,color:0xd9eff5,depthWrite:false}));
     scene.add(mist);return mist;
+  });
+  const sheets=Array.from({length:18},()=>{
+    const sheet=new T.Sprite(new T.SpriteMaterial({map:texture,color:0xc3d6df,depthWrite:false}));
+    scene.add(sheet);return sheet;
   });
   const drops=[];
   const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -457,7 +461,7 @@ export function buildScene(T,models){
     flood.material.normalMap=ripples;ripples.offset.set(t*.07,t*.03);
     flood.material.normalScale.set(.15,.15);
     flood.position.y=m.follow?1.1+Math.min(1.3,v.total*.004)+waves*.48:1.46+Math.min(1.45,v.pond*.004);
-    const heading=v.cross?.dir||0,cross=Math.min(.52,(v.cross?.wind||0)*.012);
+    const heading=v.cross?.dir||0,cross=Math.min(.75,(v.cross?.wind||0)*.012*(1+.45*v.overlap));
     water.interference.value.set(Math.cos(heading),-Math.sin(heading),cross);
     const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir,cross,heading);
     for(const {car,start,side,j} of cars){
@@ -523,7 +527,7 @@ export function buildScene(T,models){
     });
     scene.background.setHex(0xc1dfed).lerp(new T.Color(0x455569),stress);
     const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
-    water.day.value=day;
+    water.day.value=day+.22*(1-day)*v.overlap;
     const wet=clamp(v.rain/24,0,1);
     const cloud=clamp(.45*stress+v.rain/40,0,1);
     lamps.emissiveIntensity=2*(1-day)+cloud;
@@ -536,8 +540,19 @@ export function buildScene(T,models){
       const plume=impact*Math.sin(age*Math.PI);
       m.splash=Math.max(m.splash,plume);
       mist.position.set(x+dx*age*4,1.4+age*(2+impact*3),3.6+dz*age*2);
-      mist.scale.set(3+age*5,1+age*4,1);
-      mist.material.opacity=plume*(.14+.57*day);
+      mist.scale.set(3+age*(5+4*v.overlap),1+age*(4+5*v.overlap),1);
+      mist.material.opacity=plume*(.14+.57*day+.24*v.overlap*(1-day));
+    });
+    // Low, broken curtains of spray move with the resultant surface wind.
+    sheets.forEach((sheet,i)=>{
+      sheet.visible=!reduced&&v.overlap>0&&(i<9||m.theater.quality!=='low');
+      if(!sheet.visible)return;
+      const age=wrap(i*.618+t*(.05+.003*v.wind),1);
+      const along=age*90-45,side=wrap(i*17,59)-29;
+      const lift=Math.sin(age*Math.PI);
+      sheet.position.set(dx*along-dz*side,1.9+lift*(1+i%4),dz*along+dx*side-10);
+      sheet.scale.set(12+lift*14,2+lift*(3+i%5),1);
+      sheet.material.opacity=v.overlap*wet*lift*(.17+.11*day);
     });
     ambient.intensity=.35+.59*day;
     scene.background.lerp(new T.Color(0x86bfea),v.eye*.65).lerp(new T.Color(0x14253e),1-day);

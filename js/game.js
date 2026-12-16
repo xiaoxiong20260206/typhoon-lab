@@ -1,7 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=1fcd0b13bb69';
-import {buildScene} from './impact.js?v=1fcd0b13bb69';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=5860ed427033';
+import {buildScene} from './impact.js?v=5860ed427033';
+import {PLACES} from './geo.js?v=5860ed427033';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=1fcd0b13bb69';
+import {distance,radiusAt,windRings} from './rules.js?v=5860ed427033';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -20,6 +21,37 @@ function district(lon,lat){
   if(Math.hypot(lon-139.75,lat-35.62)<.15)return '东京湾';
   return '';
 }
+export const stations=[
+  ...PLACES.filter(([name,x,y])=>x>=100&&y>=0&&!['东京','上海'].includes(name)),
+  ['东京湾',139.75,35.62],['上海',121.49,31.24],['温州',120.7,28],['珠海',113.58,22.27],
+  ['三亚',109.51,18.25],['高雄',120.3,22.63],['花莲',121.61,23.98],['鹿儿岛',130.56,31.6],
+  ['父岛',142.19,27.09],['硫黄岛',141.32,24.78],['八丈岛',139.79,33.11],['宫古岛',125.28,24.8],
+  ['石垣岛',124.16,24.34],['南大东岛',131.23,25.83],['济州岛',126.53,33.5],['舟山岛',122.11,30],
+  ['巴丹岛',121.97,20.45],['雅浦岛',138.13,9.51],['威克岛',166.62,19.29],['南鸟岛',153.98,24.29]
+].map(([name,lon,lat])=>({name,lon,lat,island:/岛$|^(塞班|帕劳|那霸|马朱罗)$/.test(name)}));
+
+// A viewing index, never a replacement for the station's wind and rainfall.
+export function overlap(hits,wind,rain){
+  const sources=hits.filter(h=>h.wind>=10||h.rain>=5);
+  if(sources.length<2)return {score:0,load:0,count:sources.length};
+  const weights=sources.map(h=>Math.hypot(h.wind/30,h.rain/25)).sort((a,b)=>b-a);
+  const extra=weights.slice(1).reduce((sum,w)=>sum+w,0);
+  const support=weights[1]+.4*extra;
+  return {count:sources.length,load:Math.min(1,support/2.5),
+    score:Math.sqrt(support*(wind/30+Math.log1p(rain/25)))};
+}
+
+export function bestWindow(data){
+  let hour=-1,score=0;
+  data.forEach((v,i)=>{if(v.overlap.score>score){score=v.overlap.score;hour=i;}});
+  if(hour<0)return null;
+  let start=hour,end=hour;
+  while(data[start-1]?.overlap.score)start--;
+  while(data[end+1]?.overlap.score)end++;
+  const {wind,rain,overlap:{count}}=data[hour];
+  return {score,hour,start,end,wind,rain,count};
+}
+
 export function observe(frames,ids,storm,point,isLand){
   let soil=0,pond=0,fatigue=0,treeLoad=0,roofLoad=0;
   const exposure=new Map();
@@ -32,7 +64,7 @@ export function observe(frames,ids,storm,point,isLand){
     const s=target||origin||storm;
     const lon=point?.lon??s.lon,lat=point?.lat??s.lat;
     const land=isLand(lon,lat);
-    const coast=Array.from({length:8},(_,i)=>i*Math.PI/4).some(a=>isLand(lon+.22*Math.cos(a),lat+.22*Math.sin(a))!==land);
+    const coast=point?.island||Array.from({length:8},(_,i)=>i*Math.PI/4).some(a=>isLand(lon+.22*Math.cos(a),lat+.22*Math.sin(a))!==land);
     if(!point&&target&&target.status!=='dissipated'&&lastLand!==undefined&&land!==lastLand)
       events.push({hour,label:land?'登陆':'出海'});
     if(target)lastLand=land;
@@ -76,7 +108,7 @@ export function observe(frames,ids,storm,point,isLand){
     gridStress=Math.max(wind,gridStress-(wind<12&&pond<30?1.5:0));
     return {area,wind,rain,peak,total,treeLoad,roofLoad,pond,lon,lat,land,coast,hits,dir,eye,swell,accum,gridStress,
       grade:target?describe(target).name:'待生成',pressure:target?.pressure,
-      terrain:coast?.5:land?1:0,status:target?.status};
+      overlap:overlap(hits,wind,rain),terrain:coast?.5:land||point?.name?1:0,status:target?.status};
   });
   return {data,events:point?[...peaks.values()].sort((a,b)=>a.hour-b.hour):events};
 }
@@ -214,6 +246,7 @@ export class StormGame{
    this.flashTime=null;this.nextFlash=0;this.site=site;this.hour=site.hour;this.active=true;this.play=!!site.example;this.camera(0);
    this.station=null;
    this.configure(site.point);
+   if(site.point?.island)this.camera(2);
    for(const b of document.querySelectorAll('#cityScenes button'))b.setAttribute('aria-pressed',b.id===site.example);
    if(site.example)this.hour=Math.max(0,this.peakTime-8);
    $('lockSite').onclick=()=>this.configure(this.station||{lon:this.lon,lat:this.lat});
@@ -405,6 +438,8 @@ export class StormGame{
      }
    }
    events.sort((a,b)=>a.hour-b.hour);
+   const best=point&&bestWindow(data);
+   if(best)events.unshift({hour:best.hour,label:'叠加最强'});
    this.cues=events.map(e=>e.wind?{hour:e.hour,label:'风速峰值'}:e);
    if(data[this.peakTime].wind)this.cues.unshift({hour:this.peakTime,label:'最强风'});
    this.cues.sort((a,b)=>a.hour-b.hour);
@@ -475,6 +510,7 @@ export class StormGame{
    const v={};
    v.gridStress=a.gridStress+f*(b.gridStress-a.gridStress);
    v.cross=a.hits[1];
+   v.overlap=a.overlap.load+f*(b.overlap.load-a.overlap.load);
    for(const k of ['wind','rain','peak','total','pond','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
    v.dir=a.dir+f*Math.atan2(Math.sin(b.dir-a.dir),Math.cos(b.dir-a.dir));
    v.area=this.follow?(district(v.lon,v.lat)||a.area):a.area;
@@ -487,7 +523,7 @@ export class StormGame{
    $('sitePhase').textContent=phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级');
    const {storm,example,ids}=this.site;
    $('siteTitle').textContent=this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
-     (this.region||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
+     (this.region||this.station?.name||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
    if(this.chips.size&&this.stripHour!==i){
      this.stripHour=i;
      const hits=new Map(a.hits.map(h=>[h.id,h]));
@@ -513,6 +549,8 @@ export class StormGame{
        if(next&&next.hour-i<=12)line=displayName(next.storm)+'将在约 '+(next.hour-i)+' 小时后达到本站单场峰值。'+(v.pond>10?'上一阶段的积水仍未退去。':'');
        else if(a.hits.length>1)line='当前有 '+a.hits.length+' 场台风影响本站。'+a.hits[0].name+'的风力最强，合成风速为 '+v.wind.toFixed(1)+' 米每秒。';
      }
+     if(a.overlap.score)line=a.overlap.count+' 场风雨叠加，'+
+       (v.wind<a.hits[0].wind*.8?'不同风向部分抵消，降雨仍在叠加。':this.coast?'留意近岸碎浪和横扫岸线的水雾。':'留意街区能见度和积水变化。');
      $('stormCaption').textContent=line;
      this.captionUntil=now+3600;this.captionEye=inEye;
    }
