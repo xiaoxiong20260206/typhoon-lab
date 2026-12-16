@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=0da737c6a030';
-import {summaryName,displayName,asymmetry} from './rules.js?v=0da737c6a030';
-import {makeLandTest} from './geo.js?v=0da737c6a030';
-import {localizeNames} from './names.js?v=0da737c6a030';
-import {PacificMap} from './map.js?v=0da737c6a030';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=0da737c6a030';
-import {bindForge} from './forge.js?v=0da737c6a030';
-import {bindStormLibrary} from './library.js?v=0da737c6a030';
-import {StormSound} from './sound.js?v=0da737c6a030';
-import {initShell} from './shell.js?v=0da737c6a030';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=0da737c6a030';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=0da737c6a030';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=ecbd4d62d2a3';
+import {summaryName,displayName,asymmetry} from './rules.js?v=ecbd4d62d2a3';
+import {makeLandTest} from './geo.js?v=ecbd4d62d2a3';
+import {localizeNames} from './names.js?v=ecbd4d62d2a3';
+import {PacificMap} from './map.js?v=ecbd4d62d2a3';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=ecbd4d62d2a3';
+import {bindForge} from './forge.js?v=ecbd4d62d2a3';
+import {bindStormLibrary} from './library.js?v=ecbd4d62d2a3';
+import {StormSound} from './sound.js?v=ecbd4d62d2a3';
+import {initShell} from './shell.js?v=ecbd4d62d2a3';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=ecbd4d62d2a3';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=ecbd4d62d2a3';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=0da737c6a030').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=ecbd4d62d2a3').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -86,7 +86,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=0da737c6a030');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=ecbd4d62d2a3');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -108,7 +108,7 @@ function updateGameHud(){
     if(g.flashTime&&performance.now()/1000-g.flashTime>1.6){
       if(sound.enabled)sound.thunder();g.flashTime=null;
     }
-    $('siteSound').textContent=sound.enabled?'关闭声音':'开启声音';
+    $('siteSound').textContent=!sound.enabled?'开启声音':!sound.volume?'恢复音量':g.play?'关闭声音':'声音开 · 暂停';
     $('siteSound').setAttribute('aria-pressed',sound.enabled);
     sound.update({wind:g.wind||0,status:'tropical',pan:g.pan,rain:g.rain||0,city:g.city,coast:g.coast,swell:g.swell,damage:g.damage,series:g.data,hour:g.hour},'follow',g.play);
   }else{
@@ -351,7 +351,6 @@ function bind(){
       point,example,hour:point?.hour??state.hour});
   }
   for(const id of Object.keys(scenes))$(id).onclick=()=>openSite(id);
-  $('siteSound').onclick=()=>$('soundButton').click();
   $('gameButton').onclick=()=>openSite();
   $('chooseSite').onclick=$('pinSite').onclick=e=>{
     e.preventDefault();
@@ -361,7 +360,24 @@ function bind(){
   };
   $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
-  $('soundButton').addEventListener('click',async()=>{try{if(sound.enabled)sound.disable();else await sound.enable();$('soundButton').textContent=sound.enabled?'声音已开启':'开启声音';$('soundButton').setAttribute('aria-pressed',String(sound.enabled));updatePlayback();}catch(error){toast(`声音未开启：${error.message}`);}});
+  async function toggleSound(){
+    try{
+      if(sound.enabled&&sound.volume&&sound.ctx.state==='running')sound.disable();
+      else{
+        if(!sound.volume){$('volume').value=40;sound.setVolume(.4);}
+        await sound.enable();
+        sound.cue('preview');
+      }
+      $('soundButton').textContent=sound.enabled?'声音已开启':'开启声音';
+      $('soundButton').setAttribute('aria-pressed',String(sound.enabled));
+      updatePlayback();
+    }catch(error){
+      $('siteSound').textContent='重试声音';
+      toast(`声音未开启：${error.message}`);
+    }
+  }
+  $('siteSound').onclick=toggleSound;
+  $('soundButton').onclick=toggleSound;
   $('volume').addEventListener('input',e=>sound.setVolume(Number(e.target.value)/100));
   $('quality').addEventListener('change',e=>theater?.setQuality(e.target.value));
   $('playButton').addEventListener('click',togglePlay);

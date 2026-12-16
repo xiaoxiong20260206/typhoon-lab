@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=0da737c6a030';
+import {soundMix} from './scene-math.js?v=ecbd4d62d2a3';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -25,7 +25,9 @@ export class StormSound{
       }
       const osc=c.createOscillator(),gain=c.createGain();osc.frequency.value=58;gain.gain.value=0;osc.connect(gain);gain.connect(this.master);osc.start();this.channels.bass={gain,source:osc};
     }
-    await this.ctx.resume();this.enabled=true;this.applyVolume();
+    await this.ctx.resume();
+    if(this.ctx.state!=='running')throw Error('音频设备未就绪');
+    this.enabled=true;this.applyVolume();
   }
   disable(){this.enabled=false;this.applyVolume();this.ctx?.suspend();}
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));this.applyVolume();}
@@ -36,7 +38,7 @@ export class StormSound{
     this.pan?.pan.setTargetAtTime(storm?.pan||0,now,.15);
     const active=playing&&this.enabled&&!document.hidden;
     const local=storm?.series,wind=Math.min(1,(storm?.wind||0)/45);
-    const levels={...mix,surf:0,street:0};
+    const levels={...mix,wind:mix.wind*3.2,surf:0,street:0};
     this.weatherBus.gain.setTargetAtTime(active&&local?1:0,now,.08);
     if(local){
       levels.rain=Math.min(.36,storm.rain*.011);
@@ -96,10 +98,10 @@ export class StormSound{
   cue(kind='select'){
     if(!this.enabled||!this.ctx||document.hidden)return;
     const c=this.ctx,now=c.currentTime;
-    if(now-(this.lastCue??-10)<.35)return;this.lastCue=now;this.eventCount++;
+    if(kind!=='preview'&&now-(this.lastCue??-10)<.35)return;this.lastCue=now;this.eventCount++;
     const o=c.createOscillator(),g=c.createGain();o.type='sine';
     o.frequency.setValueAtTime(kind==='named'?440:kind==='stage'?220:660,now);o.frequency.exponentialRampToValueAtTime(kind==='named'?660:330,now+.24);
-    g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(.065,now+.015);g.gain.exponentialRampToValueAtTime(.001,now+.32);
+    g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(kind==='preview'?.22:.065,now+.04);g.gain.exponentialRampToValueAtTime(.001,now+(kind==='preview'?.34:.32));
     o.connect(g);g.connect(this.master);o.start();o.stop(now+.35);o.onended=()=>{o.disconnect();g.disconnect();};
   }
   async visibility(hidden){if(!this.ctx)return;if(hidden)await this.ctx.suspend();else if(this.enabled)await this.ctx.resume();}

@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=0da737c6a030';
-import {model} from './world.js?v=0da737c6a030';
+import {clamp} from './rules.js?v=ecbd4d62d2a3';
+import {model} from './world.js?v=ecbd4d62d2a3';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -39,7 +39,7 @@ export function buildScene(T,models){
       p.xy-=axis*.72*storm*cos(swell);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
-    fragmentShader:`uniform float clock,storm,shoreline,day,gust,flash;
+    fragmentShader:`uniform float clock,storm,shoreline,day,gust,flash,bridge;
     uniform vec2 axis;
     varying vec3 p;
     float wave(vec2 q){
@@ -68,6 +68,11 @@ export function buildScene(T,models){
       float spray=wave(q*2.6+vec2(clock*.4,.0));
       float surf=shoreline*(1.-smoothstep(0.,6.,abs(p.y+3.+a+sin(clock))));
       float foam=smoothstep(.39,.87,.36*p.z+.38*a+spray*.45+surf);
+      float hull=length((p.xy-vec2(9.,-17.))/vec2(1.55,3.9));
+      float pier=length(vec2(abs(p.x)-16.,abs(p.y+10.)-2.));
+      float churn=max(1.-smoothstep(.85,1.8,hull+.42*spray),bridge*(1.-smoothstep(.5,2.6,pier+a)));
+      foam=max(foam,churn*clamp(.7+spray+.25*sin(clock*3.+p.x),0.,1.));
+      c*=.76+.24*smoothstep(.8,2.1,hull);
       vec2 flow=vec2(dot(axis,p.xy),dot(vec2(-axis.y,axis.x),p.xy));
       float streak=wave(flow*vec2(.036,.53)-vec2(clock*.56,0.));
       float spindrift=smoothstep(.28,.72,streak+.17*spray+.22*p.z)*gust;
@@ -328,6 +333,19 @@ export function buildScene(T,models){
     beam(tokyo,steel,[x,6,z],[x,height(x),z],.08);
   }
   const boat=model(T,models.boat);scene.add(boat);
+  water.bridge={value:0};
+  for(const sign of [-1,1]){
+    for(let i=-1;i<=1;i++){
+      mesh(boat,0x152f3f,i*.61,1.8,sign*1.51,.53,.46,.04);
+      mesh(boat,0x1d4256,sign*1.01,1.8,i*.87,.04,.46,.73);
+    }
+    mesh(boat,0x354049,sign*1.19,1.54,0,.065,.08,4.3);
+    const lamp=mesh(boat,sign>0?0x19ef94:0xff4329,sign*.94,2.45,0,.17,.22,.18);
+    lamp.material.emissive.copy(lamp.material.color);
+  }
+  mesh(boat,0xcbd3cc,0,3.31,0,.09,1.9,.09);
+  mesh(boat,0x334349,0,3.67,0,1.38,.085,.09);
+  mesh(boat,0xe1dfd7,0,4.29,0,.48,.16,.22);
   const lamps=new T.MeshStandardMaterial({color:0xffefc8,emissive:0xffbd68});
   for(let x=-60;x<=60;x+=10){
     mesh(city,0x36444a,x,3,2.83,.12,2.8,.12);
@@ -345,6 +363,7 @@ export function buildScene(T,models){
     const dx=Math.cos(v.dir),dz=Math.sin(v.dir),waves=clamp(v.swell/46,0,1);
     const land=m.city,seaOnly=!land;
     sh.visible=m.region==='上海 · 黄浦江';tokyo.visible=m.region==='东京湾';
+    water.bridge.value=tokyo.visible?1:0;
     city.visible=land;inland.visible=!m.coast;
     sea.visible=boat.visible=seaOnly||m.coast;
     water.axis.value.set(Math.cos(v.dir),-Math.sin(v.dir));water.shoreline.value=m.coast?1:0;

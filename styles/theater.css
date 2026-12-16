@@ -113,7 +113,7 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #gameHud #passages button{flex:none;max-width:none}
 #localHour{min-height:44px}
 .siteTools{display:grid}
-#gameHud.clear-view footer,#gameHud.clear-view header div,#gameHud.clear-view #siteSound{display:none}
+#gameHud.clear-view footer,#gameHud.clear-view header div{display:none}
 #gameHud.clear-view header{justify-content:flex-end;background:none}
 #gameHud.clear-view{background:none}
 #gameHud header{align-items:start}
