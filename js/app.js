@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=30d400fedb19';
-import {summaryName,displayName,asymmetry} from './rules.js?v=30d400fedb19';
-import {makeLandTest} from './geo.js?v=30d400fedb19';
-import {localizeNames} from './names.js?v=30d400fedb19';
-import {PacificMap} from './map.js?v=30d400fedb19';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=30d400fedb19';
-import {bindForge} from './forge.js?v=30d400fedb19';
-import {bindStormLibrary} from './library.js?v=30d400fedb19';
-import {StormSound} from './sound.js?v=30d400fedb19';
-import {initShell} from './shell.js?v=30d400fedb19';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=30d400fedb19';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=30d400fedb19';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=7f7bb9e25182';
+import {summaryName,displayName,asymmetry} from './rules.js?v=7f7bb9e25182';
+import {makeLandTest} from './geo.js?v=7f7bb9e25182';
+import {localizeNames} from './names.js?v=7f7bb9e25182';
+import {PacificMap} from './map.js?v=7f7bb9e25182';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=7f7bb9e25182';
+import {bindForge} from './forge.js?v=7f7bb9e25182';
+import {bindStormLibrary} from './library.js?v=7f7bb9e25182';
+import {StormSound} from './sound.js?v=7f7bb9e25182';
+import {initShell} from './shell.js?v=7f7bb9e25182';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=7f7bb9e25182';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=7f7bb9e25182';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=30d400fedb19').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=7f7bb9e25182').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -86,7 +86,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=30d400fedb19');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=7f7bb9e25182');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -350,7 +350,16 @@ function bind(){
     theater.enterGame({frames,storm,ids:example?new Set([storm.sourceId]):new Set(state.visibleStorms),
       point,example,hour:point?.hour??state.hour});
   }
-  for(const id of Object.keys(scenes))$(id).onclick=()=>openSite(id);
+  for(const id of Object.keys(scenes)){
+    $(id).textContent='单场 · '+$(id).textContent;
+    $(id).onclick=()=>openSite(id);
+  }
+  for(const [id,key] of [['tokyoStation','japan'],['shanghaiStation','shanghai']]){
+    $(id).onclick=()=>{
+      const [,lon,lat]=scenes[key],g=theater.game;
+      openSite(null,{lon,lat,hour:g.site.example?state.hour:g.hour});
+    };
+  }
   $('gameButton').onclick=()=>openSite();
   $('chooseSite').onclick=$('pinSite').onclick=e=>{
     e.preventDefault();
@@ -412,7 +421,7 @@ function bind(){
   $('namesButton').addEventListener('click',()=>{const used=run.frames[Math.floor(state.hour)].storms.filter(s=>s.name&&!s.custom&&!s.official).map(s=>s.name.en);renderNames(names,used);$('namesDialog').showModal();});
   $('closeNames').addEventListener('click',()=>$('namesDialog').close());
   document.addEventListener('keydown',e=>{
-    if(theater?.game.active){if(e.key==='Escape')theater.exitGame();return;}
+    if(theater?.game.active){if(e.key==='Escape'&&!$('stationDialog').open)theater.exitGame();return;}
     if(e.key==='Escape')map.pickSite=null;
     if(e.key==='Escape'){
       setCreating(false);

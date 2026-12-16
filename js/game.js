@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=30d400fedb19';
-import {buildScene} from './impact.js?v=30d400fedb19';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=7f7bb9e25182';
+import {buildScene} from './impact.js?v=7f7bb9e25182';
 const $=id=>document.getElementById(id);
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';
@@ -32,7 +32,7 @@ export function observe(frames,ids,storm,point,isLand){
       const radius=111.2*Math.hypot(east,north)/asymmetry(Math.atan2(north,east),t);
       if(point&&t.status==='tropical'&&t.wind>=32.7&&radius<eyeRadius(t)*.65)eye=true;
       if(!w.wind&&!w.rain)continue;
-      const hit={name:displayName(t),wind:w.wind,id:t.sourceId,dir:Math.atan2(-east,-north)-.22};
+      const hit={name:displayName(t),wind:w.wind,rain:w.rain,id:t.sourceId,dir:Math.atan2(-east,-north)-.22};
       hits.push(hit);
       if(point&&w.wind>(peaks.get(hit.id)?.wind||0))peaks.set(hit.id,{hour,label:hit.name,wind:w.wind});
     }
@@ -63,6 +63,23 @@ export function observe(frames,ids,storm,point,isLand){
       terrain:coast?.5:land?1:0,status:target?.status};
   });
   return {data,events:point?[...peaks.values()].sort((a,b)=>a.hour-b.hour):events};
+}
+export function stationReport(frames,ids,data){
+  const byId=new Map();
+  for(const storm of frames.at(-1).storms){
+    if(ids.has(storm.sourceId))byId.set(storm.sourceId,{storm,wind:0,rain:0,hour:null});
+  }
+  data.forEach(({hits},hour)=>{
+    for(const hit of hits){
+      const row=byId.get(hit.id);
+      if(!row)continue;
+      row.first??=hour;row.last=hour;
+      if(row.hour===null||hit.wind>row.wind||(!row.wind&&hit.rain>row.rain))row.hour=hour;
+      row.wind=Math.max(row.wind,hit.wind);
+      row.rain=Math.max(row.rain,hit.rain);
+    }
+  });
+  return [...byId.values()].sort((a,b)=>(a.hour??Infinity)-(b.hour??Infinity));
 }
 export function series(frames,id,lon,lat){
   return observe(frames,new Set([id]),{sourceId:id},{lon,lat},()=>false).data;
@@ -177,12 +194,46 @@ export class StormGame{
  enter(site){
    this.render??=buildScene(this.theater.T,this.map.models);
    this.flashTime=null;this.nextFlash=0;this.site=site;this.hour=site.hour;this.active=true;this.play=!!site.example;this.camera(0);
+   this.station=null;
    this.configure(site.point);
    for(const b of document.querySelectorAll('#cityScenes button'))b.setAttribute('aria-pressed',b.id===site.example);
    if(site.example)this.hour=Math.max(0,this.peakTime-8);
-   $('lockSite').onclick=()=>this.configure({lon:this.lon,lat:this.lat});
+   $('lockSite').onclick=()=>this.configure(this.station||{lon:this.lon,lat:this.lat});
+   $('stationList').onclick=()=>this.compare();
    $('followSite').onclick=()=>this.configure(null);
    this.notify();return true;
+ }
+ compare(){
+   this.play=false;
+   this.stopVoice();
+   const dialog=$('stationDialog');
+   const current=new Map(this.data[Math.floor(this.hour)].hits.map(h=>[h.id,h]));
+   $('reportTitle').textContent=this.follow?'选择追风目标':(this.region||this.coord)+' · '+this.report.length+' 场对比';
+   $('stationNote').textContent=this.follow?'跟随单场 · 保留地图选择':'实验 +'+this.hour.toFixed(1)+'h · 本站风速取最强一场，雨强相加。各场峰值独立统计。';
+   $('stationRows').replaceChildren(...this.report.map(({storm,wind,rain,hour},i)=>{
+     const line=document.createElement('article'),label=document.createElement('div');
+     const hit=current.get(storm.sourceId);
+     label.textContent=(i+1)+' · '+displayName(storm);
+     line.append(label);
+     if(!this.follow){
+       const stats=document.createElement('small');
+       stats.textContent=hour===null?'全程未影响本站':
+         (hit?'当前 '+hit.wind.toFixed(1)+' m/s · '+hit.rain.toFixed(1)+' mm/h':'当前无影响')+
+         ' ｜ 峰值 '+wind.toFixed(1)+' m/s · '+rain.toFixed(1)+' mm/h';
+       label.append(stats);
+       if(hour!==null){
+         const peak=document.createElement('button');
+         peak.textContent=(wind?'风峰':'雨峰')+' +'+hour+'h';
+         peak.onclick=()=>{this.hour=hour;dialog.close();};
+         line.append(peak);
+       }
+     }
+     const track=document.createElement('button');
+     track.textContent='跟随';
+     track.onclick=()=>{this.site.storm=storm;this.configure(null);dialog.close();};
+     line.append(track);return line;
+   }));
+   dialog.showModal();
  }
  configure(point){
    this.stopVoice();
@@ -191,7 +242,23 @@ export class StormGame{
    this.captionUntil=0;
    const {storm,frames,ids}=this.site;
    this.follow=!point;
+   if(point)this.station=point;
+   $('lockSite').textContent=this.follow&&this.station?'返回原站':'定在此处';
+   $('stationList').textContent=(this.follow?'选台风':'对比')+' · '+ids.size;
+   $('stationList').hidden=ids.size<2;
    const {data,events}=observe(frames,ids,storm,point,(x,y)=>this.map.isLand(x,y));
+   this.report=stationReport(frames,ids,data);
+   const strip=$('impactStrip');
+   strip.hidden=this.follow||ids.size<2;
+   strip.replaceChildren();
+   this.chips=new Map();
+   if(!strip.hidden)for(const row of this.report){
+     const chip=document.createElement('button');
+     chip.disabled=row.hour===null;
+     chip.onclick=()=>{this.hour=row.hour;this.play=false;};
+     strip.append(chip);this.chips.set(row.storm.sourceId,chip);
+   }
+   this.stripHour=-1;
    this.data=data;this.end=data.length-1;
    const maxAt=key=>data.reduce((best,v,i)=>v[key]>data[best][key]?i:best,0);
    this.peakTime=maxAt('wind');
@@ -286,8 +353,19 @@ export class StormGame{
    const {storm,example,ids}=this.site;
    $('siteTitle').textContent=this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
      (this.region||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
+   if(this.chips.size&&this.stripHour!==i){
+     this.stripHour=i;
+     const hits=new Map(a.hits.map(h=>[h.id,h]));
+     const present=new Set(this.site.frames[i].storms.map(s=>s.sourceId));
+     for(const {storm:s,hour,first,last} of this.report){
+       const chip=this.chips.get(s.sourceId),h=hits.get(s.sourceId);
+       chip.classList.toggle('affecting',!!h);
+       chip.textContent=displayName(s)+' · '+(h?h.wind.toFixed(1)+' m/s · '+h.rain.toFixed(1)+' mm/h':
+         !present.has(s.sourceId)?'待生成':hour===null?'全程未影响':i<first?'预计 +'+first+'h 起':i>last?'已离开':'暂歇');
+     }
+   }
    $('contributors').textContent=this.follow?(this.coast?'近岸':this.city?'内陆':'外海'):
-     a.hits.slice(0,2).map(h=>h.name+' '+h.wind.toFixed(1)+' m/s').join(' · ')||'当前无风暴影响';
+     a.hits.length?'本站影响 '+a.hits.length+'/'+ids.size+' · 主导 '+a.hits[0].name:'当前无风暴影响';
    this.wind=v.wind;this.rain=v.rain;
    this.pond=v.pond;v.eye=Number(a.eye)*(1-f)+Number(b.eye)*f;
    if(this.region)v.terrain=.5;

@@ -6,26 +6,26 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/base.css?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/layout.css?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/compact.css?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/forge.css?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/theater.css?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/immersive.css?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/library.css?v=30d400fedb19">
-  <link rel="stylesheet" href="styles/polish.css?v=30d400fedb19">
-  <link rel="preload" as="fetch" crossorigin href="assets/land.json?v=30d400fedb19">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=30d400fedb19">
-  <link rel="preload" as="fetch" crossorigin href="assets/models.json?v=30d400fedb19">
-  <script defer src="assets/vendor/three.min.js?v=30d400fedb19"></script>
-  <script type="module" src="js/app.js?v=30d400fedb19"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/base.css?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/layout.css?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/compact.css?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/forge.css?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/theater.css?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/immersive.css?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/library.css?v=7f7bb9e25182">
+  <link rel="stylesheet" href="styles/polish.css?v=7f7bb9e25182">
+  <link rel="preload" as="fetch" crossorigin href="assets/land.json?v=7f7bb9e25182">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=7f7bb9e25182">
+  <link rel="preload" as="fetch" crossorigin href="assets/models.json?v=7f7bb9e25182">
+  <script defer src="assets/vendor/three.min.js?v=7f7bb9e25182"></script>
+  <script type="module" src="js/app.js?v=7f7bb9e25182"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=30d400fedb19" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=7f7bb9e25182" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v6.7.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v6.8.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -85,10 +85,15 @@
       <div class="sound-controls"><label for="volume">音量</label><input id="volume" type="range" min="0" max="100" value="40" aria-label="声音音量"><select id="quality" aria-label="三维画质"><option value="auto">自动画质</option><option value="high">精细画质</option><option value="low">轻量画质</option></select></div>
       <div id="theaterCaption" class="theater-caption"><span>STORM THEATER / 完整地球</span><strong>走近风暴的中心。</strong><small>西北太平洋实验域 · 立体云高与海浪为视觉示意</small></div>
       <section id="gameHud" hidden aria-label="风暴现场">
-        <header><div><b id="siteTitle"></b><p id="localWind"></p><small id="sitePhase"></small><br><small id="damage"></small><br><small id="contributors"></small></div><section class="siteTools"><button id="clearView" aria-pressed="false">收起面板</button><button id="gameExit">返回地图</button><button id="siteSound" aria-pressed="false">开启声音</button><button id="captionToggle" aria-pressed="true">现场解读</button></section></header>
+        <header><div><b id="siteTitle"></b><p id="localWind"></p><small id="sitePhase"></small><br><small id="damage"></small><br><small id="contributors"></small></div><section class="siteTools"><button id="clearView" aria-pressed="false">收起面板</button><button id="gameExit">返回地图</button><button id="siteSound" aria-pressed="false">开启声音</button><button id="captionToggle" aria-pressed="true">现场解读</button><button id="stationList">台风对比</button></section></header>
+        <dialog id="stationDialog" aria-label="台风观测对比">
+          <form method="dialog"><strong id="reportTitle"></strong><button>关闭</button></form>
+          <p id="stationNote"></p><section id="stationRows"></section>
+        </dialog>
+        <section id="impactStrip" hidden aria-label="本站各台风风雨"></section>
         <div id="commentaryTrack"><span id="stormCaption"></span></div>
         <footer>
-          <nav id="passages"></nav><nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button><button id="highlights" aria-pressed="false">精彩回放</button></nav><nav id="cityScenes"><button id="shanghai">上海 · 贝碧嘉</button><button id="infa">上海 · 烟花</button><button id="japan">东京 · 海贝思</button><button id="faxai">东京 · 法茜</button></nav>
+          <nav id="passages"></nav><nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button><button id="highlights" aria-pressed="false">精彩回放</button></nav><nav id="cityScenes"><button id="tokyoStation">东京湾 · 全部</button><button id="shanghaiStation">上海 · 全部</button><button id="shanghai">上海 · 贝碧嘉</button><button id="infa">上海 · 烟花</button><button id="japan">东京 · 海贝思</button><button id="faxai">东京 · 法茜</button></nav>
           <nav><button data-cam="0">全景</button><button data-cam="1">街道</button><button data-cam="2">海岸</button><button data-cam="3">迎风</button><button data-cam="4">仰望</button><button data-cam="5">巡航</button></nav>
           <div id="profileLegend"><span>风速 m/s</span><span>雨强 mm/h</span><strong id="liveCue"></strong><span id="traceScale"></span></div>
           <div id="profilePlot"><svg viewBox="0 0 640 48" preserveAspectRatio="none" aria-hidden="true"><polyline id="trace-rain"/><polyline id="trace-wind"/></svg><i id="traceCursor"></i></div>

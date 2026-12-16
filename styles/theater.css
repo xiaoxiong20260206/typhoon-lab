@@ -119,6 +119,20 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #gameHud #passages button{flex:none;max-width:none}
 #localHour{min-height:44px}
 .siteTools{display:grid}
+#gameHud .siteTools{grid-template-columns:repeat(2,auto)}
+#gameHud #impactStrip:not([hidden]){display:flex;overflow-x:auto;flex:none;touch-action:pan-x;padding:0 8px}
+#gameHud #impactStrip button{flex:none;touch-action:pan-x;font-size:12px}
+#gameHud #impactStrip .affecting{color:#9ef4df;border-color:#63d8ba;background:#083430ed}
+#gameHud.clear-view #impactStrip:not([hidden]){display:none}
+#stationDialog{width:min(680px,94vw);max-height:82dvh;overflow:auto;background:#071e2b;color:white;border:1px solid #4f7687;padding:12px;border-radius:8px;touch-action:pan-y}
+#stationDialog::backdrop{background:#0008}
+#stationDialog form,#stationRows article{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#stationRows article{padding:8px 0;border-top:1px solid #ffffff30}
+#stationRows article div{flex:1;min-width:0;overflow-wrap:anywhere}
+#stationRows small{display:block}
+#stationNote{color:#91e7da;font-size:12px}
+#stationDialog button{touch-action:manipulation}
+@media(max-height:540px){#gameHud #impactStrip:not([hidden]){display:none}}
 #gameHud.clear-view footer,#gameHud.clear-view header div{display:none}
 #gameHud.clear-view header{justify-content:flex-end;background:none}
 #gameHud.clear-view{background:none}
