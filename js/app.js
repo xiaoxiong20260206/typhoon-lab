@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=56dd5a71ce70';
-import {summaryName,displayName,asymmetry} from './rules.js?v=56dd5a71ce70';
-import {makeLandTest} from './geo.js?v=56dd5a71ce70';
-import {localizeNames} from './names.js?v=56dd5a71ce70';
-import {PacificMap} from './map.js?v=56dd5a71ce70';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=56dd5a71ce70';
-import {bindForge} from './forge.js?v=56dd5a71ce70';
-import {bindStormLibrary} from './library.js?v=56dd5a71ce70';
-import {StormSound} from './sound.js?v=56dd5a71ce70';
-import {initShell} from './shell.js?v=56dd5a71ce70';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=56dd5a71ce70';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=56dd5a71ce70';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=9f1a644d4ee9';
+import {summaryName,displayName,asymmetry} from './rules.js?v=9f1a644d4ee9';
+import {makeLandTest} from './geo.js?v=9f1a644d4ee9';
+import {localizeNames} from './names.js?v=9f1a644d4ee9';
+import {PacificMap} from './map.js?v=9f1a644d4ee9';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=9f1a644d4ee9';
+import {bindForge} from './forge.js?v=9f1a644d4ee9';
+import {bindStormLibrary} from './library.js?v=9f1a644d4ee9';
+import {StormSound} from './sound.js?v=9f1a644d4ee9';
+import {initShell} from './shell.js?v=9f1a644d4ee9';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=9f1a644d4ee9';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=9f1a644d4ee9';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -69,7 +69,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=56dd5a71ce70');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=9f1a644d4ee9');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -300,22 +300,25 @@ function bind(){
     if(!theater)await initTheater();
     if(!theater||theater.failed)return toast('当前设备无法启用三维现场');
     if(!theater.active)set3D(true);
-    let frames=run.frames,storm=map.frame.storms.find(s=>s.id===state.selected);
+    let frames=run.frames,storm=map.frame.storms.find(s=>s.id===state.selected)||map.frame.storms[0]||
+      frames.at(-1).storms.find(s=>state.visibleStorms.has(s.sourceId));
     if(japan){
       const official=officialStorms.find(s=>s.id==='2019278N16165');
       frames=simulate({seeds:[{kind:'official',official,sourceId:'official:'+official.id}],isLand}).frames;
       storm=frames[0].storms[0];point={lon:139.75,lat:35.62};
     }
     if(!storm)return toast('当前时刻没有展示系统');
-    const {lon,lat}=point||storm;
-    theater.site={frames,storm};map.pickSite=null;theater.enterGame({frames,storm,lon,lat,japan,hour:state.hour});
+    map.pickSite=null;
+    theater.enterGame({frames,storm,ids:japan?new Set([storm.sourceId]):new Set(state.visibleStorms),
+      point,japan,hour:point?.hour??state.hour});
   }
-  $('japan').onclick=e=>{e.preventDefault();openSite(true);};
+  $('japan').onclick=()=>openSite(true);
   $('gameButton').onclick=()=>openSite();
-  $('pinSite').onclick=()=>{
-    theater.exitGame();state.playing=false;updatePlayback();
-    const hour=theater.game.hour,site=theater.site;
-    map.pickSite=p=>theater.enterGame({...site,...p,hour,japan:false});toast('选择观测位置 · Esc 取消');
+  $('chooseSite').onclick=$('pinSite').onclick=e=>{
+    e.preventDefault();
+    const hour=theater?.game.active&&!theater.game.site.japan?theater.game.hour:state.hour;
+    theater?.exitGame();state.playing=false;updatePlayback();setCreating(false);
+    map.pickSite=p=>openSite(false,{...p,hour});toast('选择观测位置 · Esc 取消');
   };
   $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
