@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=7d9768151000';
-import {buildScene} from './impact.js?v=7d9768151000';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=ae914e1bd707';
+import {buildScene} from './impact.js?v=ae914e1bd707';
 const $=id=>document.getElementById(id);
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';
@@ -67,10 +67,24 @@ export function observe(frames,ids,storm,point,isLand){
 export function series(frames,id,lon,lat){
   return observe(frames,new Set([id]),{sourceId:id},{lon,lat},()=>false).data;
 }
+export function highlightAt(cues,hour){
+ const nearest=cues.reduce((best,c)=>!best||Math.abs(c.hour-hour)<Math.abs(best.hour-hour)?c:best,null);
+ const gap=nearest?Math.abs(nearest.hour-hour):Infinity;
+ return {rate:gap<1?.5:gap<4?2:12,label:gap<1?nearest.label:gap<4?(nearest.hour>hour?'即将 · ':'过后 · ')+nearest.label:'快进'};
+}
 export class StormGame{
  constructor(theater,map,notify){
    this.theater=theater;this.map=map;this.notify=notify;this.active=false;this.rate=1;
+   $('highlights').onclick=()=>{
+     this.auto=!this.auto;
+     if(this.auto){
+       if(this.hour>=this.end||this.hour>this.cues.at(-1).hour)this.hour=Math.max(0,this.cues[0].hour-4);
+       this.play=true;
+     }
+     this.still=null;
+   };
    $('siteRate').onclick=()=>{
+     this.auto=false;this.still=null;
      this.rate=({1:4,4:12,12:.25,.25:1})[this.rate];
      $('siteRate').textContent=this.rate+'×';
    };
@@ -115,6 +129,8 @@ export class StormGame{
    this.notify();return true;
  }
  configure(point){
+   this.auto=false;
+   this.motionTime=this.driftX=this.driftZ=0;
    const {storm,frames,ids}=this.site;
    this.follow=!point;
    const {data,events}=observe(frames,ids,storm,point,(x,y)=>this.map.isLand(x,y));
@@ -138,6 +154,10 @@ export class StormGame{
      }
    }
    events.sort((a,b)=>a.hour-b.hour);
+   this.cues=events.map(e=>e.wind?{hour:e.hour,label:'风速峰值'}:e);
+   if(data[this.peakTime].wind)this.cues.unshift({hour:this.peakTime,label:'最强风'});
+   this.cues.sort((a,b)=>a.hour-b.hour);
+   $('highlights').disabled=!this.cues.length;
    $('passages').scrollLeft=0;
    const ceiling=Math.max(10,Math.ceil(Math.max(data[wet].rain,data[this.peakTime].wind)/10)*10);
    for(const key of ['wind','rain']){
@@ -172,7 +192,10 @@ export class StormGame{
    }
  }
  update(dt,reduced){
-   if(this.play)this.hour=Math.min(this.end,this.hour+dt*.7*this.rate);
+   const rate=this.auto?highlightAt(this.cues,this.hour).rate:this.rate;
+   this.motionStep=this.play&&!reduced?Math.min(dt,.1):0;
+   this.motionTime+=this.motionStep;
+   if(this.play)this.hour=Math.min(this.end,this.hour+dt*.7*rate);
    if(this.hour>=this.end)this.play=false;
    if(this.play)this.still=null;
    else{
@@ -182,6 +205,9 @@ export class StormGame{
      this.still={data:this.data,hour:this.hour,cam:this.cam,angle:this.angle,zoom:this.zoom,reduced};
    }
    const i=Math.floor(this.hour),a=this.data[i],b=this.data[Math.min(i+1,this.end)],f=this.hour-i;
+   $('highlights').setAttribute('aria-pressed',this.auto);
+   $('siteRate').textContent=rate+'×';
+   $('liveCue').textContent=this.auto?highlightAt(this.cues,this.hour).label:'';
    const v={};
    for(const k of ['wind','rain','peak','total','pond','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
    v.dir=a.dir+f*Math.atan2(Math.sin(b.dir-a.dir),Math.cos(b.dir-a.dir));

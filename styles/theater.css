@@ -98,6 +98,10 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #profileLegend span:first-child{color:var(--wind)}
 #profileLegend span:nth-child(2){color:var(--rain)}
 #traceScale{margin-left:auto}
+#liveCue{color:#ffda91;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#profileLegend span{white-space:nowrap}
+#gameHud footer #highlights[aria-pressed=true]{background:#f5b832;color:#102033}
+#gameHud footer:has(#highlights[aria-pressed=true]) #passages{display:none}
 #profilePlot{position:relative;background:#0f172a;touch-action:none;height:48px;cursor:crosshair}
 #profilePlot svg{width:100%;height:100%;fill:none}
 #profilePlot polyline{vector-effect:non-scaling-stroke;stroke-width:2}

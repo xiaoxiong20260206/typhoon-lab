@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=7d9768151000';
-import {model} from './world.js?v=7d9768151000';
+import {clamp} from './rules.js?v=ae914e1bd707';
+import {model} from './world.js?v=ae914e1bd707';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -23,7 +23,7 @@ export function buildScene(T,models){
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,far:200});
   sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.06;
-  const water={day:{value:1},axis:{value:new T.Vector2()},shoreline:{value:0},origin:{value:new T.Vector2()},clock:{value:0},storm:{value:0}};
+  const water={gust:{value:0},flash:{value:0},day:{value:1},axis:{value:new T.Vector2()},shoreline:{value:0},origin:{value:new T.Vector2()},clock:{value:0},storm:{value:0}};
   const sea=new T.Mesh(new T.PlaneGeometry(1300,1300,256,256),new T.ShaderMaterial({
     uniforms:water,
     vertexShader:`uniform vec2 origin,axis;uniform float clock,storm;
@@ -39,7 +39,8 @@ export function buildScene(T,models){
       p.xy-=axis*.72*storm*cos(swell);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
-    fragmentShader:`uniform float clock,storm,shoreline,day;
+    fragmentShader:`uniform float clock,storm,shoreline,day,gust,flash;
+    uniform vec2 axis;
     varying vec3 p;
     float wave(vec2 q){
       float h=0.;
@@ -67,7 +68,11 @@ export function buildScene(T,models){
       float spray=wave(q*2.6+vec2(clock*.4,.0));
       float surf=shoreline*(1.-smoothstep(0.,6.,abs(p.y+3.+a+sin(clock))));
       float foam=smoothstep(.39,.87,.36*p.z+.38*a+spray*.45+surf);
-      c=mix(c,vec3(.78,.87,.88),foam*(.17+.8*storm));
+      vec2 flow=vec2(dot(axis,p.xy),dot(vec2(-axis.y,axis.x),p.xy));
+      float streak=wave(flow*vec2(.036,.53)-vec2(clock*.56,0.));
+      float spindrift=smoothstep(.28,.72,streak+.17*spray+.22*p.z)*gust;
+      c=mix(c,vec3(.78,.87,.88),clamp(foam*(.17+.8*storm)+.54*spindrift,0.,1.));
+      c+=vec3(.44,.59,.74)*flash*(.12+fres+.3*foam);
       c+=.08*pow(1.-abs(dot(N,V)),2.);
       gl_FragColor=vec4(mix(c,sky,smoothstep(15.,125.,d))*mix(vec3(.19,.27,.4),vec3(1.),day),1.);
     }`
@@ -303,7 +308,10 @@ export function buildScene(T,models){
   }
   const boat=model(T,models.boat);scene.add(boat);
   return (renderer,m,v,reduced)=>{
-    const t=reduced?0:m.hour*3,stress=clamp(v.wind/46,0,1);
+    const t=reduced?0:m.motionTime;
+    const gust=reduced?0:Math.max(0,.58*Math.sin(t*1.67)+.32*Math.sin(t*2.93)+.24*Math.sin(t*.71));
+    const stress=clamp(v.wind/46*(.91+.36*gust),0,1);
+    water.gust.value=stress*(.35+.65*gust);
     const dx=Math.cos(v.dir),dz=Math.sin(v.dir),waves=clamp(v.swell/46,0,1);
     const land=m.city,seaOnly=!land;
     sh.visible=m.region==='上海 · 黄浦江';tokyo.visible=m.region==='东京湾';
@@ -382,7 +390,7 @@ export function buildScene(T,models){
       }
     }
     const cloud=clamp(.45*stress+v.rain/40,0,1);
-    scene.fog.density+=cloud*.006;
+    scene.fog.density+=cloud*.006+gust*clamp(v.rain/30,0,1)*.009;
     scud.children.forEach((p,i)=>{
       const distance=wrap(i*137+t*2,460)-230,side=i*79%440-220;
       p.position.set(dx*distance-dz*side,49+i%8*4-23*cloud,dz*distance+dx*side);
@@ -415,21 +423,23 @@ export function buildScene(T,models){
       m.flashTime=now;
     }
     const pulse=m.play&&!reduced?Math.exp(-7*(now-(m.flashTime??-100))):0;
-    sky.flash.value=pulse;ambient.intensity+=pulse*.7;
+    water.flash.value=sky.flash.value=pulse;ambient.intensity+=pulse*.7;
+    scene.fog.color.lerp(new T.Color(0xc4d9fa),pulse*.4);
     if(skyline||m.cam===5)scene.fog.density*=.53;
     rain.position.copy(camera.position);
     const pos=rain.geometry.attributes.position;
     rain.frustumCulled=false;
+    m.driftX+=m.motionStep*stress*1.6*dx;
+    m.driftZ+=m.motionStep*stress*1.6*dz;
     for(let j=0;j<drops.length;j+=6){
       const speed=8+j%11*.5;
-      const drift=t*speed*stress*1.6;
-      const x=wrap(drops[j]+drift*dx,36)-18,z=wrap(drops[j+2]+drift*dz,36)-18;
+      const x=wrap(drops[j]+speed*m.driftX,36)-18,z=wrap(drops[j+2]+speed*m.driftZ,36)-18;
       const y=wrap(drops[j+1]-t*speed,20)-10;
       pos.setXYZ(j/3,x,y,z);
       pos.setXYZ(j/3+1,x+dx*stress*.76,y-.47,z+dz*stress*.76);
     }
     pos.needsUpdate=true;
-    rain.material.opacity=reduced?0:Math.min(.44,v.rain*.018);
+    rain.material.opacity=reduced?0:Math.min(.44,v.rain*.016*(.85+.5*gust))*(.48+.52*day);
     const shadow=renderer.shadowMap.enabled;
     renderer.shadowMap.enabled=land;
     renderer.render(scene,camera);
