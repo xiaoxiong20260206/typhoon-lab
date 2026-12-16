@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=1235f194130d';
-import {model} from './world.js?v=1235f194130d';
+import {clamp} from './rules.js?v=9767f9c95947';
+import {model} from './world.js?v=9767f9c95947';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -248,8 +248,16 @@ export function buildScene(T,models){
       g.fillStyle='#d8d5c9';g.fillRect(0,y+52,256,2);
       g.fillStyle='#121b2688';g.fillRect(0,y+54,256,5);
     }
+    const shade=g.createLinearGradient(0,0,0,c.height);
+    shade.addColorStop(0,'#c3e5ff22');shade.addColorStop(.65,'#13283822');shade.addColorStop(1,'#07121f99');
+    g.fillStyle=shade;g.fillRect(0,0,256,c.height);
+    for(let i=0;i<5;i++){
+      g.fillStyle='#0c182850';g.fillRect(i*51,0,4,c.height);
+      g.fillStyle='#d5e6ee88';g.fillRect(i*51+4,0,1,c.height);
+    }
     const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
     const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:new T.CanvasTexture(lights),roughness:.49,metalness:.14});
+    mat.userData.outage=24+(floors*7+style*13)%31;
     materials.set(key,mat);return mat;
   }
   const quay=mesh(city,0x62696b,0,.75,2.9,230,2,.48);
@@ -364,6 +372,16 @@ export function buildScene(T,models){
     beam(tokyo,steel,[x,6,z],[x,height(x),z],.08);
   }
   const boat=model(T,models.boat);scene.add(boat);
+  boat.children.forEach(part=>{part.material.color.convertSRGBToLinear();part.material.roughness=.39;});
+  for(const side of [-1,1]){
+    mesh(boat,0x182933,side*1.39,1.06,0,.13,.18,4.2);
+    mesh(boat,0x24323b,side*1.31,.24,0,.12,.19,3.9);
+    for(let j=-2;j<=2;j++)mesh(boat,0x77858c,side*1.19,1.36,j,.045,.45,.045);
+    for(const z of [-1.4,1.4]){
+      const fender=mesh(boat,0x152127,side*1.47,.92,z,.29,.29,.13,new T.TorusGeometry(1,.32,6,16));
+      fender.rotation.y=Math.PI/2;
+    }
+  }
   water.bridge={value:0};
   for(const sign of [-1,1]){
     for(let i=-1;i<=1;i++){
@@ -482,7 +500,8 @@ export function buildScene(T,models){
       if(material.map){
         
         material.roughness=.49-.31*wet;
-        material.emissive.setRGB(.9,.77,.64).multiplyScalar(1-day+.42*cloud*day);
+        const power=1-clamp((v.peak-material.userData.outage)/3,0,1);
+        material.emissive.setRGB(.9,.77,.64).multiplyScalar((1-day+.42*cloud*day)*power);
       }
     }
     sun.intensity*=1-.48*cloud;
@@ -499,12 +518,17 @@ export function buildScene(T,models){
 
     const skyline=m.region&&m.cam===0;
     const views=[skyline?[4,14,renderer.domElement.width<renderer.domElement.height?58:49]:[32,24,42],[0,4.4,1],[-18,6,26],[0,22,45],[0,9,15],[0,33,55]];
-    const [x,y,z]=views[m.cam],angle=m.angle+(m.cam===3?v.dir:m.cam===5?.62*Math.sin(t*.048):0);
+    m.shotHour=m.heldShot??m.hour;
+    const delta=m.shotHour-m.peakTime;
+    const directing=m.auto&&m.cam===0&&!reduced;
+    const sweep=directing?Math.tanh(delta/5):0;
+    const [x,baseY,z]=views[m.cam],angle=m.angle+sweep*.32+(m.cam===3?v.dir:m.cam===5?.62*Math.sin(t*.048):0);
+    const y=directing?8+25*sweep*sweep:baseY;
     const shore=Math.min(1,v.terrain*2);
     city.position.z=-165*(1-shore)**2;
     const targetZ=14-26*shore;
     const offsetZ=Math.max(12,z)+shore*(z+12-Math.max(12,z));
-    const closeup=m.auto&&m.cam===0&&!reduced?Math.exp(-(((m.hour-m.peakTime)/2.8)**2)):0;
+    const closeup=directing?Math.exp(-((delta/2.8)**2)):0;
     camera.fov=62-10*closeup;
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
     camera.position.set((x*Math.cos(angle)+offsetZ*Math.sin(angle))*m.zoom,y, targetZ+(offsetZ*Math.cos(angle)-x*Math.sin(angle))*m.zoom);

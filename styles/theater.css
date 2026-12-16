@@ -102,6 +102,12 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #profileLegend span{white-space:nowrap}
 #gameHud footer #highlights[aria-pressed=true]{background:#f5b832;color:#102033}
 #gameHud footer:has(#highlights[aria-pressed=true]) #passages{display:none}
+@media screen{
+  #gameHud footer:has(#highlights[aria-pressed=true]) :is(#cityScenes,nav:not(:has(#highlights)),#followSite,#pinSite,#lockSite,#profilePlot,#profileLegend,small){display:none}
+  #gameHud footer:has(#highlights[aria-pressed=true]){display:flex;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  #gameHud.clear-view footer:has(#highlights[aria-pressed=true]){display:none}
+  #gameHud:has(#highlights[aria-pressed=true]) .siteTools{grid-template-columns:repeat(2,auto)}
+}
 #profilePlot{position:relative;background:#0f172a;touch-action:none;height:48px;cursor:crosshair}
 #profilePlot svg{width:100%;height:100%;fill:none}
 #profilePlot polyline{vector-effect:non-scaling-stroke;stroke-width:2}

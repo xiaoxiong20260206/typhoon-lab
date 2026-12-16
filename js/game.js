@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=1235f194130d';
-import {buildScene} from './impact.js?v=1235f194130d';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=9767f9c95947';
+import {buildScene} from './impact.js?v=9767f9c95947';
 const $=id=>document.getElementById(id);
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';
@@ -90,6 +90,7 @@ export class StormGame{
    this.theater=theater;this.map=map;this.notify=notify;this.active=false;this.rate=1;
    $('highlights').onclick=()=>{
      this.auto=!this.auto;
+     this.heldShot=null;
      if(this.auto){
        if(this.hour>=this.end||this.hour>this.cues.at(-1).hour)this.hour=Math.max(0,this.cues[0].hour-4);
        this.play=true;
@@ -126,6 +127,7 @@ export class StormGame{
    let drag;
    hud.onpointerdown=e=>{
      if(e.target!==hud)return;
+     if(this.auto)this.heldShot=this.shotHour;
      hud.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,this.angle,this.zoom];
    };
    hud.onpointermove=e=>{if(drag){this.angle=drag[2]+(e.clientX-drag[0])*.009;this.zoom=clamp(drag[3]+(e.clientY-drag[1])*.006,.4,2);}};
@@ -133,6 +135,7 @@ export class StormGame{
    hud.onwheel=e=>{e.preventDefault();this.zoom=clamp(this.zoom+e.deltaY*.001,.4,2);};
  }
  camera(i){
+   this.heldShot=null;
    this.cam=i;this.angle=0;this.zoom=1;
    for(const b of document.querySelectorAll('[data-cam]'))b.setAttribute('aria-pressed',+b.dataset.cam===i);
  }
@@ -226,6 +229,7 @@ export class StormGame{
    }
    const i=Math.floor(this.hour),a=this.data[i],b=this.data[Math.min(i+1,this.end)],f=this.hour-i;
    $('highlights').setAttribute('aria-pressed',this.auto);
+   $('highlights').textContent=this.auto?'退出回放':'精彩回放';
    $('siteRate').textContent=rate+'×';
    $('liveCue').textContent=this.auto?highlightAt(this.cues,this.hour).label:'';
    const v={};
