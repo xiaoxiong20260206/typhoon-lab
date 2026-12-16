@@ -1,7 +1,7 @@
-import {clamp} from './rules.js?v=7f7bb9e25182';
-import {model} from './world.js?v=7f7bb9e25182';
+import {clamp} from './rules.js?v=1fcd0b13bb69';
+import {model} from './world.js?v=1fcd0b13bb69';
 // Match the displaced sea vertex in world coordinates (+Z points south).
-export function waveHeight(x,z,t,s,dir){
+export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
   let u=x,v=-z,phase;
   for(let i=0;i<4;i++){
@@ -11,7 +11,8 @@ export function waveHeight(x,z,t,s,dir){
   }
   const h=(.24+.65*s)*(Math.sin(u*.29+t*1.8)+.6*Math.sin(v*.45+u*.11-t*2.3));
   return h+s*(.22*Math.sin(u*.71+v*.57+t*2.7)+.14*Math.sin(-u*.94+v*1.2+t*3.2)
-    +.18*h*h+.96*Math.sin(phase)+.18*Math.sin(2*phase));
+    +.18*h*h+.96*Math.sin(phase)+.18*Math.sin(2*phase))
+    +cross*Math.sin(.33*(u*Math.cos(heading)-v*Math.sin(heading))-t*1.77);
 }
 export function buildScene(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
@@ -29,9 +30,10 @@ export function buildScene(T,models){
   let mirrorTime=-1,mirrorData,mirrorCam;
   const clip=[new T.Plane(new T.Vector3(0,1,0),0)];
   Object.assign(water,{reflectionMap:{value:reflection.texture},mirrorVP:{value:new T.Matrix4()},reflected:{value:0}});
+  water.interference={value:new T.Vector3()};
   const sea=new T.Mesh(new T.PlaneGeometry(1300,1300,256,256),new T.ShaderMaterial({
     uniforms:water,
-    vertexShader:`uniform vec2 origin,axis;uniform float clock,storm;
+    vertexShader:`uniform vec2 origin,axis;uniform float clock,storm;uniform vec3 interference;
     varying vec3 p;
     void main(){
       vec2 q=position.xy/650.;
@@ -41,6 +43,7 @@ export function buildScene(T,models){
       p.z+=storm*(.22*crest+.14*sin(dot(p.xy,vec2(-.94,1.2))+clock*3.2)+.18*p.z*p.z);
       float swell=dot(axis,p.xy)*.16-clock*1.32+.35*sin(.3*p.y);
       p.z+=storm*(.96*sin(swell)+.18*sin(2.*swell));
+      p.z+=interference.z*sin(.33*dot(p.xy,interference.xy)-clock*1.77);
       p.xy-=axis*.72*storm*cos(swell);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
@@ -313,6 +316,7 @@ export function buildScene(T,models){
     mesh(roof,0x91999a,-.25,1.4,.21,.14,2,.2);
     roofs.push({roof,base,x,h,z,limit:23+rand()*33});
   }
+  const cars=[];
   const tire=new T.CylinderGeometry(1,1,1,12);
   for(const side of [-1,1]){
     mesh(city,0xc1c4bd,side*3.5,1.52,-42,.09,.03,85);
@@ -321,6 +325,7 @@ export function buildScene(T,models){
       mesh(city,0x303f45,side*4,4,z,.1,5,.1);
       mesh(city,0xcdd6ce,side*3.55,6.5,z,1,.09,.22);
       const car=mesh(city,[0x83372a,0x263748,0xbfbcb5][j%3],side*2.6,1.91,z-4,1.45,.75,3.4);
+      cars.push({car,start:car.position.clone(),side,j});
       mesh(car,0x1b3141,0,.74,0,.9,.65,.6);
       mesh(car,0xd9dcda,0,1.06,0,.89,.075,.58);
       for(const edge of [-1,1]){
@@ -452,7 +457,17 @@ export function buildScene(T,models){
     flood.material.normalMap=ripples;ripples.offset.set(t*.07,t*.03);
     flood.material.normalScale.set(.15,.15);
     flood.position.y=m.follow?1.1+Math.min(1.3,v.total*.004)+waves*.48:1.46+Math.min(1.45,v.pond*.004);
-    const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir);
+    const heading=v.cross?.dir||0,cross=Math.min(.52,(v.cross?.wind||0)*.012);
+    water.interference.value.set(Math.cos(heading),-Math.sin(heading),cross);
+    const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir,cross,heading);
+    for(const {car,start,side,j} of cars){
+      const float=m.follow?0:clamp((v.pond-95-j*6)/160,0,1);
+      car.position.copy(start);
+      car.position.y+=float*(.57+.05*Math.sin(t+j));
+      car.position.x+=float*dx*1.3;
+      car.position.z+=float*dz*3;
+      car.rotation.y=float*side*.43;
+    }
     const port=surface(8,17),starboard=surface(10,17);
     const bow=surface(9,15),stern=surface(9,19);
     boat.position.set(9,sea.position.y+(port+starboard+bow+stern)*.25,17);
@@ -531,7 +546,7 @@ export function buildScene(T,models){
       if(material.map){
         
         material.roughness=.49-.31*wet;
-        const power=1-clamp((v.peak-material.userData.outage)/3,0,1);
+        const power=1-clamp(((m.follow?v.peak:v.gridStress)-material.userData.outage)/3,0,1);
         material.emissive.setRGB(.9,.77,.64).multiplyScalar((1-day+.42*cloud*day)*power);
       }
     }

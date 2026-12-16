@@ -131,6 +131,25 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #stationRows article div{flex:1;min-width:0;overflow-wrap:anywhere}
 #stationRows small{display:block}
 #stationNote{color:#91e7da;font-size:12px}
+#stationNote{white-space:pre-line}
+#radarPanel{position:absolute;z-index:4;right:12px;top:22%;width:min(265px,78vw);background:#061e2af5;border:1px solid #6797a5;border-radius:8px;overflow:hidden}
+#stationRadar{display:block;width:100%;cursor:crosshair}
+#radarTargets{max-height:14vh;overflow:auto;touch-action:pan-y}
+@media(min-width:761px) and (min-height:701px){
+  #gameHud:not(.clear-view):has(#radarPanel:not([hidden])) :is(#impactStrip,#commentaryTrack,footer){margin-right:288px}
+  #gameHud:not(.clear-view):has(#radarPanel:not([hidden])) footer nav{max-width:100%;overflow:auto;flex-wrap:nowrap;justify-content:safe center}
+  #radarPanel{top:175px}
+}
+#gameHud #radarTargets button{width:100%;white-space:normal;touch-action:pan-y;text-align:left;margin:0;border:0;border-top:1px solid #ffffff29;font-size:12px}
+#gameHud.clear-view #radarPanel{display:none}
+#gameHud footer nav:has(#radarToggle){flex-wrap:nowrap;max-width:100%;overflow:auto;justify-content:safe center;touch-action:pan-x}
+#gameHud footer nav:has(#radarToggle) button{touch-action:pan-x;flex:none}
+@media(max-width:760px),(max-height:700px){
+  #gameHud:has(#radarPanel:not([hidden])) :is(#impactStrip,#commentaryTrack,#passages,#profileLegend,#profilePlot,#cityScenes,nav:has([data-cam])){display:none!important}
+  #gameHud:not(.clear-view) #radarPanel:not([hidden]){position:static;align-self:center;display:flex;flex-direction:column;min-height:0}
+  #stationRadar{max-height:32vh;object-fit:contain}
+  #radarTargets{min-height:0}
+}
 #stationDialog button{touch-action:manipulation}
 @media(max-height:540px){#gameHud #impactStrip:not([hidden]){display:none}}
 #gameHud.clear-view footer,#gameHud.clear-view header div{display:none}
