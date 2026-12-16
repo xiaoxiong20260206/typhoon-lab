@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=31e8b0002434';
-import {summaryName,displayName,asymmetry} from './rules.js?v=31e8b0002434';
-import {makeLandTest} from './geo.js?v=31e8b0002434';
-import {localizeNames} from './names.js?v=31e8b0002434';
-import {PacificMap} from './map.js?v=31e8b0002434';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=31e8b0002434';
-import {bindForge} from './forge.js?v=31e8b0002434';
-import {bindStormLibrary} from './library.js?v=31e8b0002434';
-import {StormSound} from './sound.js?v=31e8b0002434';
-import {initShell} from './shell.js?v=31e8b0002434';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=31e8b0002434';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=31e8b0002434';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=99801056def4';
+import {summaryName,displayName,asymmetry} from './rules.js?v=99801056def4';
+import {makeLandTest} from './geo.js?v=99801056def4';
+import {localizeNames} from './names.js?v=99801056def4';
+import {PacificMap} from './map.js?v=99801056def4';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=99801056def4';
+import {bindForge} from './forge.js?v=99801056def4';
+import {bindStormLibrary} from './library.js?v=99801056def4';
+import {StormSound} from './sound.js?v=99801056def4';
+import {initShell} from './shell.js?v=99801056def4';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=99801056def4';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=99801056def4';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -69,7 +69,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=31e8b0002434');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=99801056def4');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -87,7 +87,9 @@ function updateGameHud(){
       g.resume=state.playing;state.playing=false;updatePlayback();
       hud.hidden=false;document.body.classList.add('game-active');$('gameExit').focus();
     }
-    sound.update({wind:g.wind||0,status:'tropical'},'follow',g.play);
+    $('siteSound').textContent=sound.enabled?'关闭声音':'开启声音';
+    $('siteSound').setAttribute('aria-pressed',sound.enabled);
+    sound.update({wind:g.wind||0,status:'tropical',rain:g.rain||0,city:g.city,damage:g.damage,series:g.data,hour:g.hour},'follow',g.play);
   }else{
     hud.hidden=true;document.body.classList.remove('game-active');
     state.playing=g.resume;updatePlayback();$('gameButton').focus();
@@ -296,27 +298,33 @@ function bind(){
   document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{theater?.setMode(button.dataset.view);document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});sound.cue();updatePlayback();}));
   if(!document.body.classList.contains('immersive'))$('forgeButton').after($('gameButton'));
   $('pair').onchange=()=>{state.playing=false;rebuild();};
-  async function openSite(japan=false,point=null){
+  const scenes={
+    japan:['2019278N16165',139.75,35.62,2019],faxai:['CMA-2762474',139.75,35.62,2019],
+    shanghai:['2024253N11148',121.49,31.24,2024],infa:['2021197N17135',121.49,31.24,2021]
+  };
+  async function openSite(example=null,point=null){
     if(!theater)await initTheater();
     if(!theater||theater.failed)return toast('当前设备无法启用三维现场');
     if(!theater.active)set3D(true);
     let frames=run.frames,storm=map.frame.storms.find(s=>s.id===state.selected)||map.frame.storms[0]||
       frames.at(-1).storms.find(s=>state.visibleStorms.has(s.sourceId));
-    if(japan){
-      const official=officialStorms.find(s=>s.id==='2019278N16165');
+    if(example){
+      const [sid,lon,lat,year]=scenes[example];
+      const official=officialStorms.find(s=>s.id===sid);
       frames=simulate({seeds:[{kind:'official',official,sourceId:'official:'+official.id}],isLand}).frames;
-      storm=frames[0].storms[0];point={lon:139.75,lat:35.62};
+      storm=frames[0].storms[0];point={lon,lat,year};
     }
     if(!storm)return toast('当前时刻没有展示系统');
     map.pickSite=null;
-    theater.enterGame({frames,storm,ids:japan?new Set([storm.sourceId]):new Set(state.visibleStorms),
-      point,japan,hour:point?.hour??state.hour});
+    theater.enterGame({frames,storm,ids:example?new Set([storm.sourceId]):new Set(state.visibleStorms),
+      point,example,hour:point?.hour??state.hour});
   }
-  $('japan').onclick=()=>openSite(true);
+  for(const id of Object.keys(scenes))$(id).onclick=()=>openSite(id);
+  $('siteSound').onclick=()=>$('soundButton').click();
   $('gameButton').onclick=()=>openSite();
   $('chooseSite').onclick=$('pinSite').onclick=e=>{
     e.preventDefault();
-    const hour=theater?.game.active&&!theater.game.site.japan?theater.game.hour:state.hour;
+    const hour=theater?.game.active&&!theater.game.site.example?theater.game.hour:state.hour;
     theater?.exitGame();state.playing=false;updatePlayback();setCreating(false);
     map.pickSite=p=>openSite(false,{...p,hour});toast('选择观测位置 · Esc 取消');
   };

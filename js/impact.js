@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=31e8b0002434';
-import {model} from './world.js?v=31e8b0002434';
+import {clamp} from './rules.js?v=99801056def4';
+import {model} from './world.js?v=99801056def4';
 export function buildScene(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
   scene.background=new T.Color();scene.fog=new T.FogExp2(0x7893a0,.01);
@@ -185,15 +185,66 @@ export function buildScene(T,models){
   const ripples=leaves.clone();ripples.wrapS=ripples.wrapT=T.RepeatWrapping;
   ripples.repeat.set(36,55);ripples.needsUpdate=true;
   city.add(flood);flood.rotation.x=-Math.PI/2;flood.position.z=-71;
+  const sh=new T.Group(),tokyo=new T.Group();scene.add(sh,tokyo);
+  const steel=0xe1e3df,red=0xdc432b;
+  function beam(group,color,a,b,width){
+    const start=new T.Vector3(...a),end=new T.Vector3(...b),mid=start.clone().lerp(end,.5);
+    const bar=mesh(group,color,mid.x,mid.y,mid.z,width,start.distanceTo(end),width);
+    bar.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.sub(start).normalize());
+    bar.castShadow=false;
+  }
+  const orb=new T.SphereGeometry(1,28,16);
+  for(const side of [-1,1]){
+    beam(sh,steel,[-11+side*5,1,-7],[-11+side*.55,26,-7],.85);
+    beam(tokyo,red,[14+side*4,1,-8],[14,29,-8],.65);
+  }
+  for(const [y,r] of [[10,3.7],[24,2.55],[30,.95]]){
+    mesh(sh,0xb94c70,-11,y,-7,r,r,r,orb);
+    mesh(sh,steel,-11,y,-7,r*1.04,.38,r*1.04,orb);
+  }
+  mesh(sh,steel,-11,19,-7,.55,38,.55);
+  mesh(sh,0x576974,0,.7,112,200,1.7,23);
+  for(let i=-10;i<=10;i++){
+    const block=mesh(sh,steel,i*7,4,104,6.9,6,6);
+    block.material=facade(4,2);
+    mesh(sh,0x775045,i*7,7.3,104,7,.7,6.4);
+  }
+  for(let i=0;i<20;i++){
+    const w=7-i*.15;
+    const tier=mesh(sh,steel,1,2+i*2,-19,w,2.02,w);
+    tier.rotation.y=i*.069;tier.material=facade(2,3);
+  }
+  for(let i=0;i<10;i++){
+    const w=6-i*.4;
+    mesh(sh,steel,12,2+i*3,-12,w,3,w).material=facade(2,1);
+  }
+  for(let i=0;i<9;i++){
+    const y=2+i*3,w=(29-y)/7;
+    beam(tokyo,i%2?red:steel,[14-w,y,-8],[14+w,y,-8],.44);
+    beam(tokyo,red,[14-w,y,-8],[14+w-.4,y+3,-8],.24);
+  }
+  mesh(tokyo,steel,14,18,-8,3.2,1,3.2);
+  mesh(tokyo,red,14,30,-8,.35,9,.35);
+  mesh(tokyo,0x788895,0,6,10,84,1,4);
+  for(const x of [-16,16]){
+    for(const z of [8,12])mesh(tokyo,steel,x,9,z,1,20,1);
+    mesh(tokyo,steel,x,17,10,1,1,5);
+  }
+  for(const z of [8,12])for(let x=-32;x<32;x+=2){
+    const height=x=>Math.abs(x)>16?18-(Math.abs(x)-16)*.67:8+10*(x/16)**2;
+    beam(tokyo,steel,[x,height(x),z],[x+2,height(x+2),z],.15);
+    beam(tokyo,steel,[x,6,z],[x,height(x),z],.08);
+  }
   const boat=model(T,models.boat);scene.add(boat);
   return (renderer,m,v,reduced)=>{
     const t=reduced?0:m.hour*3,stress=clamp(v.wind/46,0,1);
     const dx=Math.cos(v.dir),dz=Math.sin(v.dir),waves=clamp(v.swell/46,0,1);
     const land=m.city,seaOnly=!land;
+    sh.visible=m.region==='上海 · 黄浦江';tokyo.visible=m.region==='东京湾';
     city.visible=land;inland.visible=!m.coast;
     sea.visible=boat.visible=seaOnly||m.coast;
     water.axis.value.set(Math.cos(v.dir),-Math.sin(v.dir));water.shoreline.value=m.coast?1:0;
-    water.clock.value=t;water.storm.value=waves;
+    water.clock.value=t;water.storm.value=waves*(sh.visible?.34:1);
     sea.position.y=waves*1.3-.3;
     flood.material.normalMap=ripples;ripples.offset.set(t*.07,t*.03);
     flood.material.normalScale.set(.15,.15);
@@ -219,13 +270,17 @@ export function buildScene(T,models){
       pivot.position.set(x,1.5,z);
     }
     for(const {roof,base,x,h,z,limit,start,direction} of roofs){
+      const reserved=sh.visible&&Math.abs(x)<=10&&z>=-16||tokyo.visible&&x===10&&z===-5;
+      base.visible=roof.visible=!reserved;
+      if(reserved)continue;
+      const height=h*(tokyo.visible?.62:sh.visible?1.13:1);
       const k=m.follow?clamp((v.wind-limit)/12,0,1):clamp((m.hour-start)/1.8,0,1);
       if(k>0)broken++;
       roof.rotation.set(k*6.28,k*2,k*3.14);
       const fall=m.follow?v.dir:direction;
-      roof.position.set(x+18*k*Math.cos(fall),1.7+h*(1-k)+15*Math.sin(k*Math.PI),z+18*k*Math.sin(fall));
+      roof.position.set(x+18*k*Math.cos(fall),1.7+height*(1-k)+15*Math.sin(k*Math.PI),z+18*k*Math.sin(fall));
       const collapse=clamp((v.peak-limit-13)/13,0,1);
-      base.scale.y=h*(1-collapse*.7);
+      base.scale.y=height*(1-collapse*.7);
       base.position.y=1.5+base.scale.y*.5;
       base.rotation.z=-collapse*.26;
     }
@@ -249,7 +304,8 @@ export function buildScene(T,models){
     wall.scale.setScalar(210);wall.position.y=35;wall.rotation.y=t*.023;
     wall.children.forEach(p=>p.material.opacity=.21+stress*.36);
 
-    const views=[[32,24,42],[0,4.4,1],[-18,6,26],[0,22,45]];
+    const skyline=m.region&&m.cam===0;
+    const views=[skyline?[4,14,renderer.domElement.width<renderer.domElement.height?58:49]:[32,24,42],[0,4.4,1],[-18,6,26],[0,22,45]];
     const [x,y,z]=views[m.cam],angle=m.angle+(m.cam===3?v.dir:0);
     const shore=Math.min(1,v.terrain*2);
     city.position.z=-165*(1-shore)**2;
@@ -258,7 +314,8 @@ export function buildScene(T,models){
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
     camera.position.set((x*Math.cos(angle)+offsetZ*Math.sin(angle))*m.zoom,y, targetZ+(offsetZ*Math.cos(angle)-x*Math.sin(angle))*m.zoom);
     water.origin.value.set(camera.position.x,-camera.position.z);
-    camera.lookAt(0,1+4*shore,targetZ);
+    camera.lookAt(0,skyline?(sh.visible?12:8):1+4*shore,targetZ);
+    if(skyline)scene.fog.density*=.53;
     rain.position.copy(camera.position);
     const pos=rain.geometry.attributes.position;
     rain.frustumCulled=false;

@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=31e8b0002434';
-import {buildScene} from './impact.js?v=31e8b0002434';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=99801056def4';
+import {buildScene} from './impact.js?v=99801056def4';
 const $=id=>document.getElementById(id);
 export function observe(frames,ids,storm,point,isLand){
   const peaks=new Map(),events=[];
@@ -66,6 +66,11 @@ export class StormGame{
    $('localPlay').onclick=()=>{if(this.hour>=this.end)this.hour=0;this.play=!this.play;};
    $('peakWind').onclick=()=>{this.hour=this.peakTime;this.play=false;};
    for(const b of hud.querySelectorAll('[data-cam]'))b.onclick=()=>this.camera(+b.dataset.cam);
+   $('clearView').onclick=()=>{
+     const clean=hud.classList.toggle('clear-view');
+     $('clearView').textContent=clean?'展开面板':'收起面板';
+     $('clearView').setAttribute('aria-pressed',clean);
+   };
    let drag;
    hud.onpointerdown=e=>{
      if(e.target!==hud)return;
@@ -82,9 +87,10 @@ export class StormGame{
 
  enter(site){
    this.render??=buildScene(this.theater.T,this.map.models);
-   this.site=site;this.hour=site.hour;this.active=true;this.play=site.japan;this.camera(0);
+   this.site=site;this.hour=site.hour;this.active=true;this.play=!!site.example;this.camera(0);
    this.configure(site.point);
-   if(site.japan)this.hour=Math.max(0,this.peakTime-8);
+   for(const b of document.querySelectorAll('#cityScenes button'))b.setAttribute('aria-pressed',b.id===site.example);
+   if(site.example)this.hour=Math.max(0,this.peakTime-8);
    $('lockSite').onclick=()=>this.configure({lon:this.lon,lat:this.lat});
    $('followSite').onclick=()=>this.configure(null);
    this.notify();return true;
@@ -133,6 +139,8 @@ export class StormGame{
  locate(v){
    this.lon=v.lon;this.lat=v.lat;
    this.land=v.terrain>=.5;this.coast=v.terrain>0&&v.terrain<1;this.city=this.land||this.coast;
+   this.region=Math.hypot(v.lon-121.49,v.lat-31.24)<.15?'上海 · 黄浦江':Math.hypot(v.lon-139.75,v.lat-35.62)<.15?'东京湾':'';
+   if(this.region)this.city=this.coast=true;
    this.coord=v.lon.toFixed(2)+'°E · '+Math.abs(v.lat).toFixed(2)+(v.lat<0?'°S':'°N');
  }
  exit(){
@@ -155,12 +163,13 @@ export class StormGame{
    const phase=this.follow?a.grade+(a.pressure&&a.status!=='dissipated'?' · 中心 '+Math.round(a.pressure)+' hPa':''):
      (a.eye?'模拟眼区 · ':'')+'累计降雨 '+v.accum.toFixed(1)+' mm';
    $('sitePhase').textContent=phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级');
-   const {storm,japan,ids}=this.site;
+   const {storm,example,ids}=this.site;
    $('siteTitle').textContent=this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
-     (japan&&this.site.point.lon===v.lon?'东京湾 · 2019 ':'定点 · ')+ids.size+' 场台风';
+     (this.region||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
    $('contributors').textContent=this.follow?(this.coast?'近岸':this.city?'内陆':'外海'):
      a.hits.slice(0,2).map(h=>h.name+' '+h.wind.toFixed(1)+' m/s').join(' · ')||'当前无风暴影响';
-   this.wind=v.wind;
+   this.wind=v.wind;this.rain=v.rain;
+   if(this.region)v.terrain=.5;
    this.damage=this.render(this.theater.renderer,this,v,reduced);
    $('localWind').textContent=v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h';
    $('damage').textContent=this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs:this.follow?'':' · 外海');
@@ -169,5 +178,5 @@ export class StormGame{
    $('localPlay').textContent=this.play?'暂停':this.hour>=this.end?'重播':'播放';
    this.notify();
  }
- get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,city:this.city};}
+ get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,region:this.region,city:this.city};}
 }

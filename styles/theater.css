@@ -108,6 +108,15 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #gameHud :focus-visible{outline:2px solid #22d4e5}
 #gameHud #passages button{flex:none;max-width:none}
 #localHour{min-height:44px}
+.siteTools{display:grid}
+#gameHud.clear-view footer,#gameHud.clear-view header div,#gameHud.clear-view #siteSound{display:none}
+#gameHud.clear-view header{justify-content:flex-end;background:none}
+#gameHud.clear-view{background:none}
+#gameHud header{align-items:start}
+#gameHud #cityScenes{max-width:100%;flex-wrap:nowrap;overflow:auto;justify-content:safe center;touch-action:pan-x}
+#cityScenes button{flex:none;touch-action:pan-x}
+@media(max-width:480px){#gameHud nav button{font-size:12px;padding:4px}}
+@media(max-height:510px){#gameHud #cityScenes{grid-column:1/-1}#gameHud footer{max-height:52vh;overflow:auto;touch-action:pan-y}}
 #gameHud header div{background:#031521cc;padding:6px 10px;border-radius:6px}
 @media(max-height:540px){#gameHud #profileLegend,#gameHud #profilePlot{display:none}}
 @media(max-height:510px){#gameHud footer{display:grid;grid-template-columns:1fr 1fr}#gameHud footer div,#gameHud #passages{grid-column:1/-1}#gameHud footer small{display:none}#gameHud nav button{padding:3px;font-size:12px}}

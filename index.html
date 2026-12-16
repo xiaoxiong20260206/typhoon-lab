@@ -6,23 +6,23 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/base.css?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/layout.css?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/compact.css?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/forge.css?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/theater.css?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/immersive.css?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/library.css?v=31e8b0002434">
-  <link rel="stylesheet" href="styles/polish.css?v=31e8b0002434">
-  <script defer src="assets/vendor/three.min.js?v=31e8b0002434"></script>
-  <script type="module" src="js/app.js?v=31e8b0002434"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=99801056def4">
+  <link rel="stylesheet" href="styles/base.css?v=99801056def4">
+  <link rel="stylesheet" href="styles/layout.css?v=99801056def4">
+  <link rel="stylesheet" href="styles/compact.css?v=99801056def4">
+  <link rel="stylesheet" href="styles/forge.css?v=99801056def4">
+  <link rel="stylesheet" href="styles/theater.css?v=99801056def4">
+  <link rel="stylesheet" href="styles/immersive.css?v=99801056def4">
+  <link rel="stylesheet" href="styles/library.css?v=99801056def4">
+  <link rel="stylesheet" href="styles/polish.css?v=99801056def4">
+  <script defer src="assets/vendor/three.min.js?v=99801056def4"></script>
+  <script type="module" src="js/app.js?v=99801056def4"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=31e8b0002434" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=99801056def4" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v5.2.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v5.3.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -82,9 +82,9 @@
       <div class="sound-controls"><label for="volume">音量</label><input id="volume" type="range" min="0" max="100" value="40" aria-label="声音音量"><select id="quality" aria-label="三维画质"><option value="auto">自动画质</option><option value="high">精细画质</option><option value="low">轻量画质</option></select></div>
       <div id="theaterCaption" class="theater-caption"><span>STORM THEATER / 完整地球</span><strong>走近风暴的中心。</strong><small>西北太平洋实验域 · 立体云高与海浪为视觉示意</small></div>
       <section id="gameHud" hidden aria-label="风暴现场">
-        <header><div><b id="siteTitle"></b><p id="localWind"></p><small id="sitePhase"></small><br><small id="damage"></small><br><small id="contributors"></small></div><button id="gameExit">返回地图</button></header>
+        <header><div><b id="siteTitle"></b><p id="localWind"></p><small id="sitePhase"></small><br><small id="damage"></small><br><small id="contributors"></small></div><section class="siteTools"><button id="clearView" aria-pressed="false">收起面板</button><button id="gameExit">返回地图</button><button id="siteSound" aria-pressed="false">开启声音</button></section></header>
         <footer>
-          <nav id="passages"></nav><nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button><button id="japan">东京湾示例</button></nav>
+          <nav id="passages"></nav><nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button></nav><nav id="cityScenes"><button id="shanghai">上海 · 贝碧嘉</button><button id="infa">上海 · 烟花</button><button id="japan">东京 · 海贝思</button><button id="faxai">东京 · 法茜</button></nav>
           <nav><button data-cam="0">全景</button><button data-cam="1">街道</button><button data-cam="2">海岸</button><button data-cam="3">迎风</button></nav>
           <div id="profileLegend"><span>风速 m/s</span><span>雨强 mm/h</span><span id="traceScale"></span></div>
           <div id="profilePlot"><svg viewBox="0 0 640 48" preserveAspectRatio="none" aria-hidden="true"><polyline id="trace-rain"/><polyline id="trace-wind"/></svg><i id="traceCursor"></i></div>

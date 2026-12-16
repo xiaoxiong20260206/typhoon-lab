@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=31e8b0002434';
+import {soundMix} from './scene-math.js?v=99801056def4';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -11,7 +11,7 @@ export class StormSound{
       this.analyser=c.createAnalyser();this.analyser.fftSize=256;
       this.master.connect(this.limiter);this.limiter.connect(this.analyser);this.analyser.connect(c.destination);
       this.channels={};
-      for(const [name,type,freq] of [['wind','lowpass',900],['rain','highpass',1600]]){
+      for(const [name,type,freq] of [['wind','lowpass',900],['rain','highpass',1600],['surf','lowpass',360],['street','bandpass',650]]){
         const buffer=c.createBuffer(1,c.sampleRate*4,c.sampleRate),data=buffer.getChannelData(0);
         let smooth=0;for(let i=0;i<data.length;i++){const white=Math.random()*2-1;smooth=(smooth+.025*white)/1.025;data[i]=name==='wind'?smooth*4:white*.5;}
         const source=c.createBufferSource();source.buffer=buffer;source.loop=true;
@@ -29,8 +29,36 @@ export class StormSound{
   update(storm,view,playing){
     if(!this.ctx)return;
     const mix=soundMix(storm,view),now=this.ctx.currentTime;
-    for(const key of ['wind','rain','bass'])this.channels[key].gain.gain.setTargetAtTime(playing&&this.enabled?mix[key]:0,now,.35);
+    const active=playing&&this.enabled&&!document.hidden;
+    const local=storm?.series,wind=Math.min(1,(storm?.wind||0)/45);
+    const levels={...mix,surf:0,street:0};
+    if(local){
+      levels.rain=Math.min(.36,storm.rain*.011);
+      if(storm.city)levels.street=.5*wind;
+      else levels.surf=.38*(.5+.5*Math.sin(now*1.4))*wind;
+      this.channels.street.filter.frequency.setTargetAtTime(330+wind*615+65*Math.sin(now*2),now,.18);
+      const old=this.previous;
+      if(active&&old?.series===local&&storm.hour>old.hour&&storm.hour-old.hour<1&&now-(this.lastCrash??-10)>.22){
+        const roof=storm.damage?.roofs>old.damage?.roofs;
+        if(roof||storm.damage?.trees>old.damage?.trees)this.crash(roof);
+      }
+    }
+    this.previous=active&&local?storm:null;
+    for(const key of ['wind','rain','bass','surf','street'])this.channels[key].gain.gain.setTargetAtTime(active?levels[key]:0,now,.35);
     this.channels.wind.filter.frequency.setTargetAtTime(450+(storm?.wind||0)*22,now,.5);
+  }
+  crash(roof){
+    const c=this.ctx,t=c.currentTime;
+    this.lastCrash=t;this.eventCount++;
+    const src=c.createBufferSource(),filter=c.createBiquadFilter(),g=c.createGain();
+    src.buffer=this.channels.rain.source.buffer;
+    filter.type='bandpass';filter.frequency.value=roof?1700:850;
+    filter.frequency.exponentialRampToValueAtTime(roof?130:280,t+.26);
+    g.gain.value=.001;g.gain.linearRampToValueAtTime(.84,t+.008);
+    g.gain.exponentialRampToValueAtTime(.001,t+(roof?.55:.19));
+    src.connect(filter);filter.connect(g);g.connect(this.master);
+    src.start(t,Math.random()*3,.6);
+    src.onended=()=>{src.disconnect();filter.disconnect();g.disconnect();};
   }
   thunder(){
     if(!this.enabled||document.hidden)return;
