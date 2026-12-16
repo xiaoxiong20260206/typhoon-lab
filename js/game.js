@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=610dcfdba322';
-import {buildScene} from './impact.js?v=610dcfdba322';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=7d9768151000';
+import {buildScene} from './impact.js?v=7d9768151000';
 const $=id=>document.getElementById(id);
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';
@@ -174,6 +174,13 @@ export class StormGame{
  update(dt,reduced){
    if(this.play)this.hour=Math.min(this.end,this.hour+dt*.7*this.rate);
    if(this.hour>=this.end)this.play=false;
+   if(this.play)this.still=null;
+   else{
+     const last=this.still;
+     if(last&&last.data===this.data&&last.hour===this.hour&&last.cam===this.cam&&
+        last.angle===this.angle&&last.zoom===this.zoom&&last.reduced===reduced)return;
+     this.still={data:this.data,hour:this.hour,cam:this.cam,angle:this.angle,zoom:this.zoom,reduced};
+   }
    const i=Math.floor(this.hour),a=this.data[i],b=this.data[Math.min(i+1,this.end)],f=this.hour-i;
    const v={};
    for(const k of ['wind','rain','peak','total','pond','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);

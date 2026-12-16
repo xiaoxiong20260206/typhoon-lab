@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=610dcfdba322';
-import {model} from './world.js?v=610dcfdba322';
+import {clamp} from './rules.js?v=7d9768151000';
+import {model} from './world.js?v=7d9768151000';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir){
   const ax=Math.cos(dir),ay=-Math.sin(dir);

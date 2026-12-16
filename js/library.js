@@ -1,6 +1,6 @@
-import {$} from './panels.js?v=610dcfdba322';
-import {describe,displayName} from './rules.js?v=610dcfdba322';
-import {cleanCustomName} from './naming.js?v=610dcfdba322';
+import {$} from './panels.js?v=7d9768151000';
+import {describe,displayName} from './rules.js?v=7d9768151000';
+import {cleanCustomName} from './naming.js?v=7d9768151000';
 
 const stormLabel=storm=>displayName(storm);
 
@@ -128,6 +128,19 @@ export function bindStormLibrary(callbacks){
   }
   function renderOfficial(force=false){
     if(!view)return;
+    if(!view.officialStorms.length){
+      officialMore.hidden=true;
+      if(force){
+        officialList.textContent='正在加载官方台风…';
+        callbacks.loadCatalog().catch(()=>{
+          const retry=document.createElement('button');
+          retry.textContent='加载失败，点击重试';
+          retry.onclick=()=>renderOfficial(true);
+          officialList.replaceChildren(retry);
+        });
+      }
+      return;
+    }
     const signature=[view.activeOfficial.size,officialSearch.value,officialLimit].join(':');
     if(!force&&signature===officialSignature)return;
     officialSignature=signature;const scroll=officialList.scrollTop;officialList.replaceChildren();
@@ -169,10 +182,11 @@ export function bindStormLibrary(callbacks){
     $('historyButtonCount').textContent=next.activeHistory.size+'/'+next.history.length;
     $('libraryCurrentCount').textContent=shown+'/'+total;
     $('libraryHistoryCount').textContent=next.activeHistory.size+'/'+next.history.length;
-    $('libraryOfficialCount').textContent=next.activeOfficial.size+'/'+officialTotal;
+    $('libraryOfficialCount').textContent=officialTotal?next.activeOfficial.size+'/'+officialTotal:'…';
     $('libraryVisibleSummary').textContent='已勾选 '+shown+' 个，共 '+total+' 个实验系统';
     $('libraryHistorySummary').textContent=next.history.length+' 个已保存，'+next.activeHistory.size+' 个已加入实验';
     $('libraryOfficialSummary').textContent='共 '+officialTotal+' 个官方台风（2000 年后优先中央气象台，早期为 IBTrACS），'+next.activeOfficial.size+' 个已加入实验';
+    if(!officialTotal)$('libraryOfficialSummary').textContent='官方历史路径';
     $('libraryShowAll').disabled=shown===total;
     const current=next.storms.find(storm=>storm.id===next.selectedId);
     $('libraryShowCurrent').disabled=shown===1&&current&&next.visibleIds.has(current.sourceId);

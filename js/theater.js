@@ -1,8 +1,8 @@
-import {model} from './world.js?v=610dcfdba322';
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=610dcfdba322';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=610dcfdba322';
-import {PLACES} from './geo.js?v=610dcfdba322';
-import {StormGame} from './game.js?v=610dcfdba322';
+import {model} from './world.js?v=7d9768151000';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=7d9768151000';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=7d9768151000';
+import {PLACES} from './geo.js?v=7d9768151000';
+import {StormGame} from './game.js?v=7d9768151000';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -62,7 +62,9 @@ export class StormTheater{
         ctx.filter='saturate(1.38) contrast(1.14)';ctx.drawImage(img,0,0,4096,2048);ctx.restore();
         texture.needsUpdate=true;this.dirty=true;
       };
-      img.src=this.map.models.relief;
+      img.decoding='async';
+      img.fetchPriority='low';
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{img.src=this.map.models.relief;}));
     }
     const globe=this.geometry();
     const land=new T.Mesh(globe,new T.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.08,bumpMap:texture,bumpScale:.18,roughness:.88,metalness:0,side:T.FrontSide}));land.scale.setScalar(1.002);this.scene.add(land);
@@ -101,6 +103,7 @@ export class StormTheater{
     this.scene.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(edges),new T.LineBasicMaterial({color:'#72bbd4',transparent:true,opacity:.48})));
   }
   resize(){
+    if(this.game)this.game.still=null;
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;
     this.renderer.setPixelRatio(this.ratio);this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.dirty=true;this.labelClock=1;
     for(const item of this.storms.values())item.labelWidth=0;

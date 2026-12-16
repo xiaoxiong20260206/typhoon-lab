@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=610dcfdba322';
-import {summaryName,displayName,asymmetry} from './rules.js?v=610dcfdba322';
-import {makeLandTest} from './geo.js?v=610dcfdba322';
-import {localizeNames} from './names.js?v=610dcfdba322';
-import {PacificMap} from './map.js?v=610dcfdba322';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=610dcfdba322';
-import {bindForge} from './forge.js?v=610dcfdba322';
-import {bindStormLibrary} from './library.js?v=610dcfdba322';
-import {StormSound} from './sound.js?v=610dcfdba322';
-import {initShell} from './shell.js?v=610dcfdba322';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=610dcfdba322';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=610dcfdba322';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=7d9768151000';
+import {summaryName,displayName,asymmetry} from './rules.js?v=7d9768151000';
+import {makeLandTest} from './geo.js?v=7d9768151000';
+import {localizeNames} from './names.js?v=7d9768151000';
+import {PacificMap} from './map.js?v=7d9768151000';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=7d9768151000';
+import {bindForge} from './forge.js?v=7d9768151000';
+import {bindStormLibrary} from './library.js?v=7d9768151000';
+import {StormSound} from './sound.js?v=7d9768151000';
+import {initShell} from './shell.js?v=7d9768151000';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=7d9768151000';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=7d9768151000';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -46,21 +46,38 @@ function persist(quiet=false){
 let persistTimer=0;
 function schedulePersist(){clearTimeout(persistTimer);persistTimer=setTimeout(()=>persist(true),250);}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const asset=path=>assetVersion?path+'?v='+encodeURIComponent(assetVersion):path;
+async function get(path){
+  const response=await fetch(asset(path));
+  if(!response.ok)throw Error(path+' 加载失败：'+response.status);
+  return response.json();
+}
+let catalogRequest;
+function loadCatalog(){
+  return catalogRequest??=Promise.all([get('assets/official-storms.json'),get('assets/official-name-translations.json')])
+    .then(([officialData,translations])=>{
+      if(officialData?.version!==1||!Array.isArray(officialData.storms)||officialData.count!==officialData.storms.length||
+         translations?.version!==1||translations.count!==Object.keys(translations.names).length)throw Error('官方数据不完整');
+      officialStorms=officialData.storms.map(storm=>({...storm,nameZh:storm.nameZh||translations.names[storm.name]||storm.name}));
+      updateLibrary();
+    }).catch(error=>{catalogRequest=null;throw error;});
+}
 async function init(){
   shell=initShell({select:selectStorm});
-  const get=async path=>{const request=assetVersion?`${path}?v=${encodeURIComponent(assetVersion)}`:path,response=await fetch(request);if(!response.ok)throw Error(`${path} 加载失败：${response.status}`);return response.json();};
-  const [land,nameData,officialData,translations]=await Promise.all([get('assets/land.json'),get('assets/names.json'),get('assets/official-storms.json'),get('assets/official-name-translations.json')]);
-  if(nameData.names.length!==140||!land.polygons.length||officialData?.version!==1||!Array.isArray(officialData.storms)||officialData.count!==officialData.storms.length||translations?.version!==1||translations.count!==Object.keys(translations.names).length)throw Error('本地数据不完整');
+  const use3D=new URLSearchParams(location.search).get('view')!=='2d';
+  if(use3D)import('./theater.js?v=7d9768151000').catch(()=>{}); // initTheater handles fallback
+  const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
+    get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
+  if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
   names=localizeNames(nameData);isLand=makeLandTest(land.polygons);
-  officialStorms=officialData.storms.map(storm=>({...storm,nameZh:storm.nameZh||translations.names[storm.name]||storm.name}));
   const officialIds=new Set(officialStorms.map(storm=>storm.id));
   for(const id of state.activeOfficial)if(!officialIds.has(id))state.activeOfficial.delete(id);
   map=new PacificMap($('mapCanvas'),land.polygons,isLand);
-  map.models=await get('assets/world.json').catch(()=>({}));
+  map.models={...models,relief:asset('assets/relief.jpg')};
   map.onCreate=(lon,lat)=>{if(forge?.picking){setCreating(false);forge.locate(lon,lat);}else createAt(lon,lat);};map.onSelect=selectStorm;
   applySeeds();
   rebuild();bind();
-  if(new URLSearchParams(location.search).get('view')!=='2d')await initTheater(land.polygons);
+  if(use3D)await initTheater(land.polygons);
   else set3D(false);
   window.addEventListener('beforeunload',()=>{sound.disable();persist(true);});
   $('loadState').hidden=true;
@@ -69,7 +86,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=610dcfdba322');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=7d9768151000');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -209,7 +226,8 @@ function exportHistoryBackup(){
   toast(`已导出 ${state.history.length} 个自建台风与当前实验选择的本地备份。`);
   return {content,count:state.history.length};
 }
-function importHistoryBackup(content){
+async function importHistoryBackup(content){
+  if(!officialStorms.length&&mergeSession(sessionSnapshot(),content)?.session.activeOfficial.length)await loadCatalog();
   const merged=mergeSession(sessionSnapshot(),content);
   if(!merged){
     toast('无法识别这个备份文件；现有记录没有改变。');
@@ -244,6 +262,7 @@ function toggleStormVisibility(sourceId,visible){
   refresh();persist();return true;
 }
 function updatePlayback(){
+  if(theater?.game.active&&!$('gameHud').hidden)return updateGameHud();
   const timeline=$('timeline'),span=Math.max(1,endHour());
   timeline.style.setProperty('--timeline-progress',`${Math.min(100,Math.max(0,state.hour/span*100))}%`);
   $('playButton').textContent=state.playing?'Ⅱ':'▶';
@@ -283,6 +302,7 @@ function createAt(lon,lat,options={}){
 }
 function bind(){
   library=bindStormLibrary({
+    loadCatalog,
     onVisibility:toggleStormVisibility,
     onSelect:selectStorm,
     onHistory:toggleHistory,
@@ -306,7 +326,14 @@ function bind(){
     japan:['2019278N16165',139.75,35.62,2019],faxai:['CMA-2762474',139.75,35.62,2019],
     shanghai:['2024253N11148',121.49,31.24,2024],infa:['2021197N17135',121.49,31.24,2021]
   };
+  let siteRequest=0;
   async function openSite(example=null,point=null){
+    const request=++siteRequest;
+    if(example&&!officialStorms.length){
+      toast('正在加载官方台风…');
+      try{await loadCatalog();}catch{return toast('台风资料加载失败，请重新选择');}
+      if(request!==siteRequest||!theater?.game.active)return;
+    }
     if(!theater)await initTheater();
     if(!theater||theater.failed)return toast('当前设备无法启用三维现场');
     if(!theater.active)set3D(true);
