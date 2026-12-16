@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=ae914e1bd707';
+import {soundMix} from './scene-math.js?v=0da737c6a030';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -11,6 +11,7 @@ export class StormSound{
       this.analyser=c.createAnalyser();this.analyser.fftSize=256;
       this.master.connect(this.limiter);this.limiter.connect(this.analyser);this.analyser.connect(c.destination);
       this.channels={};
+      this.weatherBus=c.createGain();this.weatherBus.gain.value=0;this.weatherBus.connect(this.master);
       for(const [name,type,freq] of [['wind','lowpass',900],['rain','highpass',1600],['surf','lowpass',360],['street','bandpass',650]]){
         const buffer=c.createBuffer(1,c.sampleRate*4,c.sampleRate),data=buffer.getChannelData(0);
         let smooth=0;for(let i=0;i<data.length;i++){const white=Math.random()*2-1;smooth=(smooth+.025*white)/1.025;data[i]=name==='wind'?smooth*4:white*.5;}
@@ -36,10 +37,19 @@ export class StormSound{
     const active=playing&&this.enabled&&!document.hidden;
     const local=storm?.series,wind=Math.min(1,(storm?.wind||0)/45);
     const levels={...mix,surf:0,street:0};
+    this.weatherBus.gain.setTargetAtTime(active&&local?1:0,now,.08);
     if(local){
       levels.rain=Math.min(.36,storm.rain*.011);
       if(storm.city)levels.street=.5*wind;
-      else levels.surf=.38*(.5+.5*Math.sin(now*1.4))*wind;
+      if(!storm.city||storm.coast){
+        const roll=.5+.33*Math.sin(now*1.32)+.17*Math.sin(now*2.77);
+        levels.surf=(.15+.58*roll)*Math.min(1,(storm.swell||0)/38);
+        this.channels.surf.filter.frequency.setTargetAtTime(190+roll*760,now,.22);
+      }
+      if(active&&storm.rain>1&&now>=(this.nextTap??0)){
+        this.nextTap=now+(.45+Math.random())/Math.min(19,storm.rain*.8);
+        this.burst(now,storm.city?1100+Math.random()*2100:660+Math.random()*900,.025+Math.random()*.07,.12+Math.random()*.24);
+      }
       this.channels.street.filter.frequency.setTargetAtTime(330+wind*615+65*Math.sin(now*2),now,.18);
       const old=this.previous;
       if(active&&old?.series===local&&storm.hour>old.hour&&storm.hour-old.hour<1&&now-(this.lastCrash??-10)>.22){
@@ -64,12 +74,24 @@ export class StormSound{
     src.start(t,Math.random()*3,.6);
     src.onended=()=>{src.disconnect();filter.disconnect();g.disconnect();};
   }
+  burst(t,hz,duration,level){
+    const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+    s.buffer=this.channels.rain.source.buffer;
+    f.type='bandpass';f.frequency.value=hz;f.Q.value=hz>500?3:.76;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.006);
+    g.gain.exponentialRampToValueAtTime(.001,t+duration);
+    s.connect(f);f.connect(g);g.connect(this.weatherBus);
+    s.start(t,Math.random()*(4-duration),duration);
+    s.onended=()=>{s.disconnect();f.disconnect();g.disconnect();};
+  }
   thunder(){
     if(!this.enabled||document.hidden)return;
     const c=this.ctx,o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
     o.frequency.value=92;o.frequency.exponentialRampToValueAtTime(29,t+1.6);
     g.gain.value=.32;g.gain.exponentialRampToValueAtTime(.001,t+1.7);
-    o.connect(g);g.connect(this.master);o.start();o.stop(t+1.8);
+    this.burst(t,420,.43,1.3);
+    for(let i=0;i<5;i++)this.burst(t+i*.29,155-i*18,1.8,1.6-i*.23);
+    o.connect(g);g.connect(this.weatherBus);o.start();o.stop(t+1.8);
   }
   cue(kind='select'){
     if(!this.enabled||!this.ctx||document.hidden)return;

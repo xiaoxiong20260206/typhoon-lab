@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=ae914e1bd707';
-import {model} from './world.js?v=ae914e1bd707';
+import {clamp} from './rules.js?v=0da737c6a030';
+import {model} from './world.js?v=0da737c6a030';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -73,7 +73,14 @@ export function buildScene(T,models){
       float spindrift=smoothstep(.28,.72,streak+.17*spray+.22*p.z)*gust;
       c=mix(c,vec3(.78,.87,.88),clamp(foam*(.17+.8*storm)+.54*spindrift,0.,1.));
       c+=vec3(.44,.59,.74)*flash*(.12+fres+.3*foam);
-      c+=.08*pow(1.-abs(dot(N,V)),2.);
+      float rim=pow(clamp(1.-abs(dot(N,V)),0.,1.),2.);
+      c+=.08*rim;
+      float crestLight=smoothstep(.3,1.75,p.z)*max(0.,-N.z)*storm;
+      c+=vec3(.018,.16,.13)*crestLight*(1.-foam);
+      float bank=shoreline*(1.-smoothstep(3.,38.,abs(p.y+3.)));
+      float strip=abs(fract((p.x+N.x*4.+spray)*.1+.5)-.5);
+      vec3 glow=vec3(1.,.65,.29)*bank*(1.-day)*(1.-smoothstep(.01,.13,strip))*(.18+.8*rim);
+      c+=glow*2.3;
       gl_FragColor=vec4(mix(c,sky,smoothstep(15.,125.,d))*mix(vec3(.19,.27,.4),vec3(1.),day),1.);
     }`
   }));
@@ -213,16 +220,25 @@ export function buildScene(T,models){
   for(let j=0;j<8;j++)for(let i=-7;i<=7;i++){
     if(!i)continue;
     const x=i*10,z=-5-11*j,floors=2+Math.floor(rand()*(3+j*2)),h=floors*2.4;
-    const w=6+rand()*2;
+    const w=5.5+rand()*2.9;
     mesh(city,0x787f84,x,1.58,z,9.1,.16,9);
     const base=mesh(city,0x364552,x,1.5+h/2,z,w,h,7);
-    base.material=facade(floors,Math.floor(rand()*4));
+    const style=Math.floor(rand()*4);
+    base.material=facade(floors,style);
+    const depth=5.2+(i*i+j*3)%4;
+    base.scale.z=depth;
     const roof=mesh(city,rand()<.22?0x885444:0x424c53,x,h+1.6,z,w+.3,.25,7.3);
+    roof.scale.z=depth+.3;
+    if(style===3&&j>1){
+      mesh(roof,0x354857,0,6,0,.64,11,.72);
+      mesh(roof,0x94a5aa,.12,13,0,.02,6,.02);
+    }
     mesh(roof,0x93948d,.17,2,-.15,.28,3,.29);
     mesh(roof,0x47535c,.17,3.6,-.15,.22,.25,.22);
     mesh(roof,0x91999a,-.25,1.4,.21,.14,2,.2);
     roofs.push({roof,base,x,h,z,limit:23+rand()*33});
   }
+  const tire=new T.CylinderGeometry(1,1,1,12);
   for(const side of [-1,1]){
     mesh(city,0xc1c4bd,side*3.5,1.52,-42,.09,.03,85);
     for(let j=0;j<8;j++){
@@ -232,6 +248,11 @@ export function buildScene(T,models){
       const car=mesh(city,[0x83372a,0x263748,0xbfbcb5][j%3],side*2.6,1.91,z-4,1.45,.75,3.4);
       mesh(car,0x1b3141,0,.74,0,.9,.65,.6);
       mesh(car,0xd9dcda,0,1.06,0,.89,.075,.58);
+      for(const edge of [-1,1]){
+        for(const axle of [-1,1])mesh(car,0x171b1e,edge*.46,-.1,axle*.31,.19,.22,.086,tire).rotation.z=Math.PI/2;
+        mesh(car,0xffdfaf,edge*.32,.12,.505,.2,.19,.02);
+        mesh(car,0x911e18,edge*.32,.12,-.505,.2,.19,.02);
+      }
     }
   }
   for(let i=0;i<11;i++)mesh(city,0xc2c6bd,i*.58-2.9,1.53,-1,.33,.04,1.5);
@@ -307,6 +328,15 @@ export function buildScene(T,models){
     beam(tokyo,steel,[x,6,z],[x,height(x),z],.08);
   }
   const boat=model(T,models.boat);scene.add(boat);
+  const lamps=new T.MeshStandardMaterial({color:0xffefc8,emissive:0xffbd68});
+  for(let x=-60;x<=60;x+=10){
+    mesh(city,0x36444a,x,3,2.83,.12,2.8,.12);
+    mesh(city,0xffedab,x,4.45,2.83,.42,.29,.42).material=lamps;
+  }
+  for(const z of [8,12]){
+    for(const y of [6.95,7.32])mesh(tokyo,steel,0,y,z,84,.075,.08);
+    for(let x=-42;x<=42;x+=3)mesh(tokyo,steel,x,6.91,z,.09,.88,.09);
+  }
   return (renderer,m,v,reduced)=>{
     const t=reduced?0:m.motionTime;
     const gust=reduced?0:Math.max(0,.58*Math.sin(t*1.67)+.32*Math.sin(t*2.93)+.24*Math.sin(t*.71));
@@ -380,6 +410,7 @@ export function buildScene(T,models){
     scene.background.setHex(0xc1dfed).lerp(new T.Color(0x455569),stress);
     const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
     water.day.value=day;
+    lamps.emissiveIntensity=2*(1-day);
     ambient.intensity=.35+.59*day;
     scene.background.lerp(new T.Color(0x86bfea),v.eye*.65).lerp(new T.Color(0x14253e),1-day);
     scene.fog.color.copy(scene.background);scene.fog.density=.004+.009*stress;sun.intensity=(.1+.9*day)*(1.7-stress*.97+v.eye*.3);

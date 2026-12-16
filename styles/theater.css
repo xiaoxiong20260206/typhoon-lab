@@ -117,6 +117,12 @@ body.game-active #mapStage #chooseSite{display:none!important}
 #gameHud.clear-view header{justify-content:flex-end;background:none}
 #gameHud.clear-view{background:none}
 #gameHud header{align-items:start}
+#commentaryTrack{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;padding:0 12px 8px}
+#stormCaption{background:#02131de0;color:#fff;font:500 17px/1.55 system-ui;text-align:center;text-wrap:balance;padding:6px 14px;border-radius:4px;border-bottom:2px solid #75ddcc}
+#stormCaption:empty{display:none}
+#gameHud.clear-view #commentaryTrack{padding-bottom:max(8vh,24px)}
+@media(max-width:600px){#stormCaption{font-size:14px;padding:5px 8px}}
+@media(max-height:640px){#gameHud:not(.clear-view) #commentaryTrack{display:none}#gameHud .siteTools{grid-template-columns:repeat(2,auto)}}
 #gameHud #cityScenes{max-width:100%;flex-wrap:nowrap;overflow:auto;justify-content:safe center;touch-action:pan-x}
 #cityScenes button{flex:none;touch-action:pan-x}
 @media(max-width:480px){#gameHud nav button{font-size:12px;padding:4px}}

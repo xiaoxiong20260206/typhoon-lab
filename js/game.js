@@ -1,5 +1,5 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=ae914e1bd707';
-import {buildScene} from './impact.js?v=ae914e1bd707';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=0da737c6a030';
+import {buildScene} from './impact.js?v=0da737c6a030';
 const $=id=>document.getElementById(id);
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return '上海 · 黄浦江';
@@ -72,6 +72,19 @@ export function highlightAt(cues,hour){
  const gap=nearest?Math.abs(nearest.hour-hour):Infinity;
  return {rate:gap<1?.5:gap<4?2:12,label:gap<1?nearest.label:gap<4?(nearest.hour>hour?'即将 · ':'过后 · ')+nearest.label:'快进'};
 }
+export function explainScene(v,prev,water,follow){
+ if(v.eye>.5)return '这里进入了模拟风眼。短暂的平静不代表台风已经过去。';
+ if(prev.eye&&!follow&&v.wind>prev.wind)return '风眼远离，风又强了起来。留意雨丝偏转的方向。';
+ if(!follow&&v.pond>30&&v.rain<8)return '雨势已弱，街面积水还在。排水需要时间。';
+ if(water&&v.swell>v.wind+6)return '风已减弱，水面仍在起伏。浪比风更晚平息。';
+ if(v.wind-prev.wind>5)return '风速正在快速上升。风速翻倍，风压约为原来的四倍。';
+ if(v.rain>18)return '密集的雨滴散射光线，远处的轮廓开始模糊。';
+ if(water&&v.wind>17)return '浪尖破碎，泡沫被强风拉成长条，指向下风侧。';
+ if(v.wind>17)return '强风穿过楼群，楼角和狭窄街道容易出现局地强风。';
+ if(v.rain>2)return '风把下落的雨滴推向一侧。雨线越斜，横向风的影响越明显。';
+ if(follow)return '镜头跟随最大风速带。台风最强的风通常出现在眼墙附近。';
+ return '这里是固定观测点。台风中心的最大风速，不等于这里的风速。';
+}
 export class StormGame{
  constructor(theater,map,notify){
    this.theater=theater;this.map=map;this.notify=notify;this.active=false;this.rate=1;
@@ -89,6 +102,12 @@ export class StormGame{
      $('siteRate').textContent=this.rate+'×';
    };
    const hud=$('gameHud'),plot=$('profilePlot');
+   this.captions=true;
+   $('captionToggle').onclick=()=>{
+     this.captions=!this.captions;
+     $('captionToggle').setAttribute('aria-pressed',this.captions);
+     $('stormCaption').hidden=!this.captions;
+   };
    plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);plot.onpointermove(e);};
    plot.onpointermove=e=>{
      if(!plot.hasPointerCapture(e.pointerId))return;
@@ -131,6 +150,7 @@ export class StormGame{
  configure(point){
    this.auto=false;
    this.motionTime=this.driftX=this.driftZ=0;
+   this.captionUntil=0;
    const {storm,frames,ids}=this.site;
    this.follow=!point;
    const {data,events}=observe(frames,ids,storm,point,(x,y)=>this.map.isLand(x,y));
@@ -228,6 +248,12 @@ export class StormGame{
    this.pond=v.pond;v.eye=Number(a.eye)*(1-f)+Number(b.eye)*f;
    if(this.region)v.terrain=.5;
    this.damage=this.render(this.theater.renderer,this,v,reduced);
+   const now=performance.now(),inEye=v.eye>.5;
+   if(!this.play||now>=this.captionUntil||inEye!==this.captionEye){
+     $('stormCaption').textContent=explainScene(v,this.data[Math.max(0,i-1)],!this.city||this.coast,this.follow);
+     this.captionUntil=now+3600;this.captionEye=inEye;
+   }
+   this.swell=v.swell;
    $('localWind').textContent=v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h';
    $('damage').textContent=this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs:this.follow?'':' · 外海');
    $('localTime').textContent='+'+this.hour.toFixed(1)+'h';
