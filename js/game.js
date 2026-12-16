@@ -1,7 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=99801056def4';
-import {buildScene} from './impact.js?v=99801056def4';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=40e7687d8b2d';
+import {buildScene} from './impact.js?v=40e7687d8b2d';
 const $=id=>document.getElementById(id);
 export function observe(frames,ids,storm,point,isLand){
+  let soil=0,pond=0,fatigue=0,treeLoad=0,roofLoad=0;
   const peaks=new Map(),events=[];
   let peak=0,total=0,lastLand,accum=0,lastRain=0,swell=0,dir=0;
   const origin=point?null:frames.find(f=>f.storms.some(s=>s.sourceId===storm.sourceId))?.storms.find(s=>s.sourceId===storm.sourceId);
@@ -39,7 +40,15 @@ export function observe(frames,ids,storm,point,isLand){
     accum+=interval;
     lastRain=rain;
     total=point?total*.88+interval:rain*3;
-    return {wind,rain,peak,total,lon,lat,land,coast,hits,dir,eye,swell,accum,
+    // Dimensionless exposure indices for the illustrative street, not measured depths.
+    if(point){
+      soil=clamp(soil*.976+interval/340,0,1);
+      pond=Math.max(0,pond*.962+interval*(.48+.52*soil)-5);
+      fatigue=fatigue*.94+Math.max(0,wind-17)**2/650;
+    }
+    treeLoad=Math.max(treeLoad,wind*(1+.18*soil));
+    roofLoad=Math.max(roofLoad,wind+Math.min(5,fatigue));
+    return {wind,rain,peak,total,treeLoad,roofLoad,pond,lon,lat,land,coast,hits,dir,eye,swell,accum,
       grade:target?describe(target).name:'待生成',pressure:target?.pressure,
       terrain:coast?.5:land?1:0,status:target?.status};
   });
@@ -103,6 +112,8 @@ export class StormGame{
    const maxAt=key=>data.reduce((best,v,i)=>v[key]>data[best][key]?i:best,0);
    this.peakTime=maxAt('wind');
    $('peakWind').disabled=!data[this.peakTime].wind;
+   const high=maxAt('pond');
+   if(point&&data[high].land&&data[high].pond>10)events.push({hour:high,label:'积水最深'});
    const wet=maxAt('rain');
    if(data[wet].rain)events.push({hour:wet,label:'雨最强'});
    for(const [hour,v] of data.entries()){
@@ -155,13 +166,13 @@ export class StormGame{
    if(this.hour>=this.end)this.play=false;
    const i=Math.floor(this.hour),a=this.data[i],b=this.data[Math.min(i+1,this.end)],f=this.hour-i;
    const v={};
-   for(const k of ['wind','rain','peak','total','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
+   for(const k of ['wind','rain','peak','total','pond','accum','swell','lon','lat','terrain'])v[k]=a[k]+f*(b[k]-a[k]);
    v.dir=a.dir+f*Math.atan2(Math.sin(b.dir-a.dir),Math.cos(b.dir-a.dir));
    this.locate(v);
    $('traceCursor').style.left=100*this.hour/(this.end||1)+'%';
    const from=['西','西北','北','东北','东','东南','南','西南'][(Math.round(v.dir*4/Math.PI)+8)%8];
    const phase=this.follow?a.grade+(a.pressure&&a.status!=='dissipated'?' · 中心 '+Math.round(a.pressure)+' hPa':''):
-     (a.eye?'模拟眼区 · ':'')+'累计降雨 '+v.accum.toFixed(1)+' mm';
+     (a.eye?'模拟眼区 · ':'')+'累计 '+v.accum.toFixed(1)+' mm'+(this.city?' · '+(v.pond>160?'深积水':v.pond>60?'明显积水':v.pond>10?'浅积水':'无积水'):'');
    $('sitePhase').textContent=phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级');
    const {storm,example,ids}=this.site;
    $('siteTitle').textContent=this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
@@ -169,6 +180,7 @@ export class StormGame{
    $('contributors').textContent=this.follow?(this.coast?'近岸':this.city?'内陆':'外海'):
      a.hits.slice(0,2).map(h=>h.name+' '+h.wind.toFixed(1)+' m/s').join(' · ')||'当前无风暴影响';
    this.wind=v.wind;this.rain=v.rain;
+   this.pond=v.pond;v.eye=Number(a.eye)*(1-f)+Number(b.eye)*f;
    if(this.region)v.terrain=.5;
    this.damage=this.render(this.theater.renderer,this,v,reduced);
    $('localWind').textContent=v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h';
@@ -178,5 +190,5 @@ export class StormGame{
    $('localPlay').textContent=this.play?'暂停':this.hour>=this.end?'重播':'播放';
    this.notify();
  }
- get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,region:this.region,city:this.city};}
+ get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,pond:this.pond,region:this.region,city:this.city};}
 }

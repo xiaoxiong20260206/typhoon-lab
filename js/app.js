@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=99801056def4';
-import {summaryName,displayName,asymmetry} from './rules.js?v=99801056def4';
-import {makeLandTest} from './geo.js?v=99801056def4';
-import {localizeNames} from './names.js?v=99801056def4';
-import {PacificMap} from './map.js?v=99801056def4';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=99801056def4';
-import {bindForge} from './forge.js?v=99801056def4';
-import {bindStormLibrary} from './library.js?v=99801056def4';
-import {StormSound} from './sound.js?v=99801056def4';
-import {initShell} from './shell.js?v=99801056def4';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=99801056def4';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=99801056def4';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=40e7687d8b2d';
+import {summaryName,displayName,asymmetry} from './rules.js?v=40e7687d8b2d';
+import {makeLandTest} from './geo.js?v=40e7687d8b2d';
+import {localizeNames} from './names.js?v=40e7687d8b2d';
+import {PacificMap} from './map.js?v=40e7687d8b2d';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=40e7687d8b2d';
+import {bindForge} from './forge.js?v=40e7687d8b2d';
+import {bindStormLibrary} from './library.js?v=40e7687d8b2d';
+import {StormSound} from './sound.js?v=40e7687d8b2d';
+import {initShell} from './shell.js?v=40e7687d8b2d';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=40e7687d8b2d';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=40e7687d8b2d';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -69,7 +69,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=99801056def4');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=40e7687d8b2d');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -89,7 +89,7 @@ function updateGameHud(){
     }
     $('siteSound').textContent=sound.enabled?'关闭声音':'开启声音';
     $('siteSound').setAttribute('aria-pressed',sound.enabled);
-    sound.update({wind:g.wind||0,status:'tropical',rain:g.rain||0,city:g.city,damage:g.damage,series:g.data,hour:g.hour},'follow',g.play);
+    sound.update({wind:g.wind||0,status:'tropical',pan:g.pan,rain:g.rain||0,city:g.city,damage:g.damage,series:g.data,hour:g.hour},'follow',g.play);
   }else{
     hud.hidden=true;document.body.classList.remove('game-active');
     state.playing=g.resume;updatePlayback();$('gameButton').focus();

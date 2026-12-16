@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=99801056def4';
+import {soundMix} from './scene-math.js?v=40e7687d8b2d';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -16,7 +16,10 @@ export class StormSound{
         let smooth=0;for(let i=0;i<data.length;i++){const white=Math.random()*2-1;smooth=(smooth+.025*white)/1.025;data[i]=name==='wind'?smooth*4:white*.5;}
         const source=c.createBufferSource();source.buffer=buffer;source.loop=true;
         const filter=c.createBiquadFilter();filter.type=type;filter.frequency.value=freq;
-        const gain=c.createGain();gain.gain.value=0;source.connect(filter);filter.connect(gain);gain.connect(this.master);source.start();
+        const gain=c.createGain();gain.gain.value=0;source.connect(filter);filter.connect(gain);if(name==='wind'&&c.createStereoPanner){
+          this.pan=c.createStereoPanner();gain.connect(this.pan);this.pan.connect(this.master);
+        }else gain.connect(this.master);
+        source.start();
         this.channels[name]={gain,filter,source};
       }
       const osc=c.createOscillator(),gain=c.createGain();osc.frequency.value=58;gain.gain.value=0;osc.connect(gain);gain.connect(this.master);osc.start();this.channels.bass={gain,source:osc};
@@ -29,6 +32,7 @@ export class StormSound{
   update(storm,view,playing){
     if(!this.ctx)return;
     const mix=soundMix(storm,view),now=this.ctx.currentTime;
+    this.pan?.pan.setTargetAtTime(storm?.pan||0,now,.15);
     const active=playing&&this.enabled&&!document.hidden;
     const local=storm?.series,wind=Math.min(1,(storm?.wind||0)/45);
     const levels={...mix,surf:0,street:0};

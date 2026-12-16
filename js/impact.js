@@ -1,15 +1,16 @@
-import {clamp} from './rules.js?v=99801056def4';
-import {model} from './world.js?v=99801056def4';
+import {clamp} from './rules.js?v=40e7687d8b2d';
+import {model} from './world.js?v=40e7687d8b2d';
 export function buildScene(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
   scene.background=new T.Color();scene.fog=new T.FogExp2(0x7893a0,.01);
-  scene.add(new T.HemisphereLight(0xc8e1ff,0x42556a,.94));
+  const ambient=new T.HemisphereLight(0xc8e1ff,0x42556a,.94);
+  scene.add(ambient);
   const sun=new T.DirectionalLight(0xffe8be,1.6);
   sun.position.set(-45,70,18);sun.target.position.z=-24;scene.add(sun,sun.target);
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,far:200});
   sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.06;
-  const water={axis:{value:new T.Vector2()},shoreline:{value:0},origin:{value:new T.Vector2()},clock:{value:0},storm:{value:0}};
+  const water={day:{value:1},axis:{value:new T.Vector2()},shoreline:{value:0},origin:{value:new T.Vector2()},clock:{value:0},storm:{value:0}};
   const sea=new T.Mesh(new T.PlaneGeometry(1300,1300,256,256),new T.ShaderMaterial({
     uniforms:water,
     vertexShader:`uniform vec2 origin,axis;uniform float clock,storm;
@@ -25,7 +26,7 @@ export function buildScene(T,models){
       p.xy-=axis*.72*storm*cos(swell);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
-    fragmentShader:`uniform float clock,storm,shoreline;
+    fragmentShader:`uniform float clock,storm,shoreline,day;
     varying vec3 p;
     float wave(vec2 q){
       float h=0.;
@@ -55,7 +56,7 @@ export function buildScene(T,models){
       float foam=smoothstep(.39,.87,.36*p.z+.38*a+spray*.45+surf);
       c=mix(c,vec3(.78,.87,.88),foam*(.17+.8*storm));
       c+=.08*pow(1.-abs(dot(N,V)),2.);
-      gl_FragColor=vec4(mix(c,sky,smoothstep(15.,125.,d)),1.);
+      gl_FragColor=vec4(mix(c,sky,smoothstep(15.,125.,d))*mix(vec3(.19,.27,.4),vec3(1.),day),1.);
     }`
   }));
   sea.rotation.x=-Math.PI/2;scene.add(sea);
@@ -248,16 +249,17 @@ export function buildScene(T,models){
     sea.position.y=waves*1.3-.3;
     flood.material.normalMap=ripples;ripples.offset.set(t*.07,t*.03);
     flood.material.normalScale.set(.15,.15);
-    flood.position.y=1.1+Math.min(1.3,v.total*.004)+waves*.48;
+    flood.position.y=m.follow?1.1+Math.min(1.3,v.total*.004)+waves*.48:1.46+Math.min(1.45,v.pond*.004);
     boat.position.set(9,sea.position.y+Math.sin(t)*waves,17);
     boat.rotation.z=Math.sin(t*2)*waves*.6;
 
     if(!m.follow&&m.damageSeries!==m.data){
       m.damageSeries=m.data;
       for(const item of [...trees,...roofs]){
-        const i=m.data.findIndex(v=>v.peak>=item.limit);
+        const key=item.pivot?'treeLoad':'roofLoad';
+        const i=m.data.findIndex(v=>v[key]>=item.limit);
         item.direction=m.data[i]?.dir??0;
-        item.start=i<=0?(i<0?Infinity:0):i-1+(item.limit-m.data[i-1].peak)/(m.data[i].peak-m.data[i-1].peak);
+        item.start=i<=0?(i<0?Infinity:0):i-1+(item.limit-m.data[i-1][key])/(m.data[i][key]-m.data[i-1][key]);
       }
     }
     let fallen=0,broken=0;
@@ -274,9 +276,10 @@ export function buildScene(T,models){
       base.visible=roof.visible=!reserved;
       if(reserved)continue;
       const height=h*(tokyo.visible?.62:sh.visible?1.13:1);
-      const k=m.follow?clamp((v.wind-limit)/12,0,1):clamp((m.hour-start)/1.8,0,1);
-      if(k>0)broken++;
-      roof.rotation.set(k*6.28,k*2,k*3.14);
+      const progress=m.follow?clamp((v.wind-limit)/12,0,1):clamp((m.hour-start)/1.8,0,1);
+      const k=clamp((progress-.3)/.7,0,1);
+      if(progress>0)broken++;
+      roof.rotation.set(k*6.28,k*2,k*3.14+.14*Math.sin(Math.PI*Math.min(1,progress/.3)));
       const fall=m.follow?v.dir:direction;
       roof.position.set(x+18*k*Math.cos(fall),1.7+height*(1-k)+15*Math.sin(k*Math.PI),z+18*k*Math.sin(fall));
       const collapse=clamp((v.peak-limit-13)/13,0,1);
@@ -292,17 +295,27 @@ export function buildScene(T,models){
       obj.rotation.set(t*4+i,i+t,t*2);
     });
     scene.background.setHex(0xc1dfed).lerp(new T.Color(0x455569),stress);
-    scene.fog.color.copy(scene.background);scene.fog.density=.004+.009*stress;sun.intensity=1.7-stress*.97;
+    const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
+    water.day.value=day;
+    ambient.intensity=.35+.59*day;
+    scene.background.lerp(new T.Color(0x86bfea),v.eye*.65).lerp(new T.Color(0x14253e),1-day);
+    scene.fog.color.copy(scene.background);scene.fog.density=.004+.009*stress;sun.intensity=(.1+.9*day)*(1.7-stress*.97+v.eye*.3);
+    for(const material of materials.values()){
+      if(material.map){
+        material.emissiveMap=material.map;
+        material.emissive.setRGB(.32,.25,.15).multiplyScalar(1-day);
+      }
+    }
     const cloud=clamp(.45*stress+v.rain/40,0,1);
     scene.fog.density+=cloud*.006;
     scud.children.forEach((p,i)=>{
       const distance=wrap(i*137+t*2,460)-230,side=i*79%440-220;
       p.position.set(dx*distance-dz*side,49+i%8*4-23*cloud,dz*distance+dx*side);
-      p.material.color.setScalar(.88-cloud*.78+i%5*.023);
+      p.material.color.setScalar((.88-cloud*.78+i%5*.023)*(.15+.85*day));
       p.material.opacity=(.24+.51*cloud)*(1-Math.pow(distance/230,6));
     });
     wall.scale.setScalar(210);wall.position.y=35;wall.rotation.y=t*.023;
-    wall.children.forEach(p=>p.material.opacity=.21+stress*.36);
+    wall.children.forEach(p=>p.material.opacity=(.21+stress*.36)*(.16+.84*day)*(1-v.eye*.8));
 
     const skyline=m.region&&m.cam===0;
     const views=[skyline?[4,14,renderer.domElement.width<renderer.domElement.height?58:49]:[32,24,42],[0,4.4,1],[-18,6,26],[0,22,45]];
@@ -314,6 +327,7 @@ export function buildScene(T,models){
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
     camera.position.set((x*Math.cos(angle)+offsetZ*Math.sin(angle))*m.zoom,y, targetZ+(offsetZ*Math.cos(angle)-x*Math.sin(angle))*m.zoom);
     water.origin.value.set(camera.position.x,-camera.position.z);
+    m.pan=-.75*Math.cos(v.dir+angle+Math.atan2(x,offsetZ));
     camera.lookAt(0,skyline?(sh.visible?12:8):1+4*shore,targetZ);
     if(skyline)scene.fog.density*=.53;
     rain.position.copy(camera.position);
