@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=ecbd4d62d2a3';
-import {model} from './world.js?v=ecbd4d62d2a3';
+import {clamp} from './rules.js?v=1235f194130d';
+import {model} from './world.js?v=1235f194130d';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -125,7 +125,7 @@ export function buildScene(T,models){
     }
     void main(){
       vec3 r=normalize(ray);
-      vec2 p=r.xz/(.19+max(0.,r.y));
+      vec2 p=r.xz/(.32+max(0.,r.y));
       float angle=time*.013+length(p)*.64;
       vec2 q=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p*3.;
       float f=0.,amp=.53;
@@ -152,12 +152,43 @@ export function buildScene(T,models){
         }
         c=mix(c,light+trans*blue,eye*smoothstep(.35,.72,r.y));
       }
+      float shelf=smoothstep(.24,.8,f+.15*noiseField(p*7.+time*.07));
+      vec3 squall=mix(vec3(.095,.15,.21),vec3(.56,.64,.68),shelf);
+      squall+=vec3(.19,.18,.15)*pow(max(0.,1.-abs(r.y)),6.);
+      c=mix(c,squall,cover*.86*(1.-eye));
       c*=mix(vec3(.1,.16,.26),vec3(1.),day);
       gl_FragColor=vec4(c+flash*vec3(.55,.68,.88)*f,1.);
     }`
   }));
   dome.renderOrder=-100;scene.add(dome);
+  const breakers=Array.from({length:54},()=>{
+    const mist=new T.Sprite(new T.SpriteMaterial({map:texture,color:0xd9eff5,depthWrite:false}));
+    scene.add(mist);return mist;
+  });
   const drops=[];
+  const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,depthTest:false,
+    uniforms:{weather:{value:new T.Vector4()}},
+    vertexShader:`void main(){gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`uniform vec4 weather;
+    void main(){
+      vec2 uv=gl_FragCoord.xy/weather.xy;
+      vec2 grid=gl_FragCoord.xy/(weather.y*.082);
+      vec2 cell=floor(grid);
+      float seed=fract(sin(dot(cell,vec2(17.1,81.7)))*4931.);
+      float age=fract(seed*23.+weather.z*(.13+.29*seed));
+      float edge=smoothstep(.17,.52,length(uv-.5));
+      if(seed>weather.w*(.035+.39*edge))discard;
+      vec2 p=fract(grid)-vec2(.19+.62*fract(seed*87.),.53+.31*fract(seed*93.)-.37*age*age);
+      p.x+=p.y*.13;
+      p.y*=.89-.34*age;
+      p/=.018+.078*fract(seed*37.);
+      float d=length(p);
+      float light=smoothstep(-.54,.9,p.y)+.32*smoothstep(.65,1.,d);
+      gl_FragColor=vec4(vec3(.81,.92,1.)*light,(1.-smoothstep(.66,1.15,d))*.29*sin(age*3.14159));
+    }`
+  }));
+  lens.frustumCulled=false;lens.renderOrder=100;scene.add(lens);
   const wrap=(x,size)=>x-size*Math.floor(x/size);
   for(let i=0;i<650;i++){
     const x=Math.random()*32-16,y=Math.random()*20,z=-Math.random()*24+6;
@@ -429,23 +460,39 @@ export function buildScene(T,models){
     scene.background.setHex(0xc1dfed).lerp(new T.Color(0x455569),stress);
     const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
     water.day.value=day;
-    lamps.emissiveIntensity=2*(1-day);
+    const wet=clamp(v.rain/24,0,1);
+    const cloud=clamp(.45*stress+v.rain/40,0,1);
+    lamps.emissiveIntensity=2*(1-day)+cloud;
+    m.splash=0;
+    breakers.forEach((mist,i)=>{
+      const x=i%27*3-39,age=wrap(t*.84+i*.381,1);
+      mist.visible=m.coast&&!reduced&&waves>.15&&(i<27||m.theater.quality!=='low');
+      if(!mist.visible)return;
+      const impact=clamp((surface(x,3.5)+sea.position.y-.55)*.76,0,1);
+      const plume=impact*Math.sin(age*Math.PI);
+      m.splash=Math.max(m.splash,plume);
+      mist.position.set(x+dx*age*4,1.4+age*(2+impact*3),3.6+dz*age*2);
+      mist.scale.set(3+age*5,1+age*4,1);
+      mist.material.opacity=plume*(.14+.57*day);
+    });
     ambient.intensity=.35+.59*day;
     scene.background.lerp(new T.Color(0x86bfea),v.eye*.65).lerp(new T.Color(0x14253e),1-day);
     scene.fog.color.copy(scene.background);scene.fog.density=.004+.009*stress;sun.intensity=(.1+.9*day)*(1.7-stress*.97+v.eye*.3);
     for(const material of materials.values()){
       if(material.map){
         
-        material.emissive.setRGB(.9,.77,.64).multiplyScalar(1-day);
+        material.roughness=.49-.31*wet;
+        material.emissive.setRGB(.9,.77,.64).multiplyScalar(1-day+.42*cloud*day);
       }
     }
-    const cloud=clamp(.45*stress+v.rain/40,0,1);
+    sun.intensity*=1-.48*cloud;
+    ambient.intensity*=1-.23*cloud;
     scene.fog.density+=cloud*.006+gust*clamp(v.rain/30,0,1)*.009;
     scud.children.forEach((p,i)=>{
       const distance=wrap(i*137+t*2,460)-230,side=i*79%440-220;
       p.position.set(dx*distance-dz*side,49+i%8*4-23*cloud,dz*distance+dx*side);
       p.material.color.setScalar((.88-cloud*.78+i%5*.023)*(.15+.85*day));
-      p.material.opacity=(.24+.51*cloud)*(1-Math.pow(distance/230,6));
+      p.material.opacity=(.09+.15*cloud)*(1-Math.pow(distance/230,6));
     });
     wall.scale.setScalar(210);wall.position.y=35;wall.rotation.y=t*.023;
     wall.children.forEach(p=>p.material.opacity=(.21+stress*.36)*(.16+.84*day)*(1-v.eye*.8));
@@ -457,6 +504,8 @@ export function buildScene(T,models){
     city.position.z=-165*(1-shore)**2;
     const targetZ=14-26*shore;
     const offsetZ=Math.max(12,z)+shore*(z+12-Math.max(12,z));
+    const closeup=m.auto&&m.cam===0&&!reduced?Math.exp(-(((m.hour-m.peakTime)/2.8)**2)):0;
+    camera.fov=62-10*closeup;
     camera.aspect=renderer.domElement.width/renderer.domElement.height;camera.updateProjectionMatrix();
     camera.position.set((x*Math.cos(angle)+offsetZ*Math.sin(angle))*m.zoom,y, targetZ+(offsetZ*Math.cos(angle)-x*Math.sin(angle))*m.zoom);
     water.origin.value.set(camera.position.x,-camera.position.z);
@@ -492,6 +541,8 @@ export function buildScene(T,models){
     rain.material.opacity=reduced?0:Math.min(.44,v.rain*.016*(.85+.5*gust))*(.48+.52*day);
     const shadow=renderer.shadowMap.enabled;
     renderer.shadowMap.enabled=land;
+    lens.visible=wet>.05&&!reduced&&m.theater.quality!=='low';
+    lens.material.uniforms.weather.value.set(renderer.domElement.width,renderer.domElement.height,t,wet);
     renderer.render(scene,camera);
     renderer.shadowMap.enabled=shadow;
     return {trees:land?fallen:0,roofs:land?broken:0};

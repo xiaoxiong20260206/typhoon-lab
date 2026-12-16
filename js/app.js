@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=ecbd4d62d2a3';
-import {summaryName,displayName,asymmetry} from './rules.js?v=ecbd4d62d2a3';
-import {makeLandTest} from './geo.js?v=ecbd4d62d2a3';
-import {localizeNames} from './names.js?v=ecbd4d62d2a3';
-import {PacificMap} from './map.js?v=ecbd4d62d2a3';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=ecbd4d62d2a3';
-import {bindForge} from './forge.js?v=ecbd4d62d2a3';
-import {bindStormLibrary} from './library.js?v=ecbd4d62d2a3';
-import {StormSound} from './sound.js?v=ecbd4d62d2a3';
-import {initShell} from './shell.js?v=ecbd4d62d2a3';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=ecbd4d62d2a3';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=ecbd4d62d2a3';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=1235f194130d';
+import {summaryName,displayName,asymmetry} from './rules.js?v=1235f194130d';
+import {makeLandTest} from './geo.js?v=1235f194130d';
+import {localizeNames} from './names.js?v=1235f194130d';
+import {PacificMap} from './map.js?v=1235f194130d';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=1235f194130d';
+import {bindForge} from './forge.js?v=1235f194130d';
+import {bindStormLibrary} from './library.js?v=1235f194130d';
+import {StormSound} from './sound.js?v=1235f194130d';
+import {initShell} from './shell.js?v=1235f194130d';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=1235f194130d';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=1235f194130d';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=ecbd4d62d2a3').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=1235f194130d').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -86,7 +86,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=ecbd4d62d2a3');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=1235f194130d');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -110,7 +110,7 @@ function updateGameHud(){
     }
     $('siteSound').textContent=!sound.enabled?'开启声音':!sound.volume?'恢复音量':g.play?'关闭声音':'声音开 · 暂停';
     $('siteSound').setAttribute('aria-pressed',sound.enabled);
-    sound.update({wind:g.wind||0,status:'tropical',pan:g.pan,rain:g.rain||0,city:g.city,coast:g.coast,swell:g.swell,damage:g.damage,series:g.data,hour:g.hour},'follow',g.play);
+    sound.update({wind:g.wind||0,status:'tropical',pan:g.pan,rain:g.rain||0,city:g.city,coast:g.coast,splash:g.splash,swell:g.swell,damage:g.damage,series:g.data,hour:g.hour},'follow',g.play);
   }else{
     hud.hidden=true;document.body.classList.remove('game-active');
     state.playing=g.resume;updatePlayback();$('gameButton').focus();

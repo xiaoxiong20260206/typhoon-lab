@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=ecbd4d62d2a3';
+import {soundMix} from './scene-math.js?v=1235f194130d';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -45,7 +45,7 @@ export class StormSound{
       if(storm.city)levels.street=.5*wind;
       if(!storm.city||storm.coast){
         const roll=.5+.33*Math.sin(now*1.32)+.17*Math.sin(now*2.77);
-        levels.surf=(.15+.58*roll)*Math.min(1,(storm.swell||0)/38);
+        levels.surf=(.15+.58*roll+.36*(storm.splash||0))*Math.min(1,(storm.swell||0)/38);
         this.channels.surf.filter.frequency.setTargetAtTime(190+roll*760,now,.22);
       }
       if(active&&storm.rain>1&&now>=(this.nextTap??0)){
