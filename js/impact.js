@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=1fa93a136172';
-import {model} from './world.js?v=1fa93a136172';
+import {clamp} from './rules.js?v=2f486a24a1e7';
+import {model} from './world.js?v=2f486a24a1e7';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -201,11 +201,43 @@ export function buildScene(T,models){
   const drops=[];
   const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     transparent:true,depthWrite:false,depthTest:false,
-    uniforms:{weather:{value:new T.Vector4()}},
+    uniforms:{weather:{value:new T.Vector4()},room:{value:new T.Vector4()}},
     vertexShader:`void main(){gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader:`uniform vec4 weather;
+    fragmentShader:`uniform vec4 weather,room;
     void main(){
       vec2 uv=gl_FragCoord.xy/weather.xy;
+      if(room.x>.5){
+        float aspect=weather.x/weather.y;
+        float side=min(uv.x,1.-uv.x)*aspect;
+        float edge=min(side,min(uv.y-.052,1.-uv.y));
+        if(aspect>1.)edge=min(edge,abs(uv.x-.205)*aspect);
+        vec3 lamp=vec3(1.,.69,.39)*room.y;
+        if(edge<.024){
+          float trim=smoothstep(.013,.018,edge)*(1.-smoothstep(.018,.021,edge));
+          vec3 frame=vec3(.047,.067,.084)+vec3(.14,.16,.17)*trim;
+          if(uv.y<.063)frame=vec3(.08,.105,.126)+(.08+lamp*.17)*smoothstep(.012,.062,uv.y);
+          gl_FragColor=vec4(frame+lamp*.05,1.);return;
+        }
+        vec2 q=vec2(uv.x*aspect,uv.y);
+        float water=0.;
+        for(int i=0;i<2;i++){
+          float scale=i==0?27.:57.;
+          float u=(q.x+q.y*room.z*.07)*scale;
+          float id=floor(u);
+          float seed=fract(sin(id*73.37+scale)*4312.);
+          float x=fract(u)-.25-.5*seed+.06*sin(q.y*46.+id);
+          float y=fract(q.y*1.7+weather.z*(.22+.58*seed)+seed*123.);
+          float trail=(1.-smoothstep(.005,.047,abs(x)))*(1.-smoothstep(.06,.56,y));
+          float bead=length(vec2(x,(y-.05)*scale*.32));
+          water+=step(seed,weather.w)*(.2*trail+.54*(1.-smoothstep(.04,.09,bead)));
+        }
+        float glow=1.-smoothstep(.0,.2,length((uv-vec2(.72,.87))*vec2(aspect,.95)));
+        float bar=1.-smoothstep(.006,.013,abs(uv.y-.865+.03*uv.x));
+        float reflection=room.y*(glow*.28+bar*glow*.64);
+        gl_FragColor=vec4(mix(vec3(.7,.83,.92),vec3(1.,.74,.48),min(1.,reflection*3.)),
+          min(.74,.045+water+reflection+.14*(1.-smoothstep(.025,.09,edge))));
+        return;
+      }
       vec2 grid=gl_FragCoord.xy/(weather.y*.082);
       vec2 cell=floor(grid);
       float seed=fract(sin(dot(cell,vec2(17.1,81.7)))*4931.);
@@ -803,7 +835,8 @@ export function buildScene(T,models){
     const delta=m.shotHour-m.peakTime;
     const directing=m.auto&&m.cam===0&&!reduced;
     const sweep=directing?Math.tanh(delta/5):0;
-    const [x,baseY,z]=views[m.cam],angle=m.angle+sweep*.32+(m.cam===3?v.dir:m.cam===5?.62*Math.sin(t*.048):0);
+    const indoors=m.cam===6;
+    const [x,baseY,z]=indoors?[3,17,8]:views[m.cam],angle=m.angle+sweep*.32+(m.cam===3?v.dir:m.cam===5?.62*Math.sin(t*.048):0);
     const y=directing?8+25*sweep*sweep:baseY;
     const shore=Math.min(1,v.terrain*2);
     city.position.z=-165*(1-shore)**2;
@@ -817,6 +850,7 @@ export function buildScene(T,models){
     m.pan=-.75*Math.cos(v.dir+angle+Math.atan2(x,offsetZ));
     camera.lookAt(0,skyline?(sh.visible?12:8):1+4*shore,targetZ);
     if(m.cam===4)camera.lookAt(camera.position.x,155,camera.position.z-5);
+    if(indoors&&!reduced)camera.rotateZ(.0016*gust*stress*Math.sin(t*26));
     dome.position.copy(camera.position);
     sky.layers.value=m.theater.quality==='low'?6:12;
     sky.time.value=t;sky.day.value=day;
@@ -830,6 +864,7 @@ export function buildScene(T,models){
     water.flash.value=sky.flash.value=pulse;ambient.intensity+=pulse*.7;
     scene.fog.color.lerp(new T.Color(0xc4d9fa),pulse*.4);
     if(skyline||m.cam===5)scene.fog.density*=.53+.16*wet;
+    if(indoors)scene.fog.density*=.47;
     const veil=wet*(.55+.25*Math.sin(t*.83)+.2*Math.sin(t*1.37));
     scene.fog.color.lerp(new T.Color(0x657683),veil*day*.6);
     sun.intensity*=1-.34*veil;
@@ -850,7 +885,8 @@ export function buildScene(T,models){
     rain.material.opacity=reduced?0:Math.min(.64,v.rain*.016*(.85+.5*gust)+squall*.24*surge)*(.48+.52*day);
     const shadow=renderer.shadowMap.enabled;
     renderer.shadowMap.enabled=land;
-    lens.visible=wet>.05&&!reduced&&m.theater.quality!=='low';
+    lens.visible=indoors||wet>.05&&!reduced&&m.theater.quality!=='low';
+    lens.material.uniforms.room.value.set(+indoors,zones[4].power*(1-.68*day),m.pan*stress,0);
     lens.material.uniforms.weather.value.set(renderer.domElement.width,renderer.domElement.height,t,wet);
     const street=land&&flood.visible&&m.cam===1;
     const reflective=(street||m.coast&&sea.visible)&&m.theater.quality!=='low'&&m.cam!==4;

@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=1fa93a136172';
+import {soundMix} from './scene-math.js?v=2f486a24a1e7';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -9,7 +9,8 @@ export class StormSound{
       this.master=c.createGain();this.master.gain.value=0;
       this.limiter=c.createDynamicsCompressor();this.limiter.threshold.value=-18;this.limiter.ratio.value=8;
       this.analyser=c.createAnalyser();this.analyser.fftSize=256;
-      this.master.connect(this.limiter);this.limiter.connect(this.analyser);this.analyser.connect(c.destination);
+      this.glass=c.createBiquadFilter();this.glass.type='lowpass';this.glass.frequency.value=22000;
+      this.master.connect(this.glass);this.glass.connect(this.limiter);this.limiter.connect(this.analyser);this.analyser.connect(c.destination);
       this.channels={};
       this.weatherBus=c.createGain();this.weatherBus.gain.value=0;this.weatherBus.connect(this.master);
       for(const [name,type,freq] of [['wind','lowpass',900],['rain','highpass',1600],['surf','lowpass',360],['street','bandpass',650]]){
@@ -38,6 +39,7 @@ export class StormSound{
     this.pan?.pan.setTargetAtTime(storm?.pan||0,now,.15);
     const active=playing&&this.enabled&&!document.hidden;
     const local=storm?.series,wind=Math.min(1,(storm?.wind||0)/45);
+    this.glass.frequency.setTargetAtTime(local&&storm.indoors?1450:22000,now,.08);
     const levels={...mix,wind:mix.wind*3.2,surf:0,street:0};
     this.weatherBus.gain.setTargetAtTime(active&&local?1:0,now,.08);
     if(local){

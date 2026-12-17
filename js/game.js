@@ -1,8 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=1fa93a136172';
-import {buildScene} from './impact.js?v=1fa93a136172';
-import {PLACES} from './geo.js?v=1fa93a136172';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=2f486a24a1e7';
+import {buildScene} from './impact.js?v=2f486a24a1e7';
+import {PLACES} from './geo.js?v=2f486a24a1e7';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=1fa93a136172';
+import {distance,radiusAt,windRings} from './rules.js?v=2f486a24a1e7';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -527,6 +527,8 @@ export class StormGame{
    v.area=this.follow?(district(v.lon,v.lat)||a.area):a.area;
    if(a.area!==b.area)for(const key of ['peak','treeLoad','roofLoad'])v[key]=a[key];
    this.locate(v);
+   $('windowView').hidden=!this.city;
+   if(!this.city&&this.cam===6)this.camera(0);
    $('traceCursor').style.left=100*this.hour/(this.end||1)+'%';
    const from=['西','西北','北','东北','东','东南','南','西南'][(Math.round(v.dir*4/Math.PI)+8)%8];
    const phase=this.follow?a.grade+(a.pressure&&a.status!=='dissipated'?' · 中心 '+Math.round(a.pressure)+' hPa':''):
