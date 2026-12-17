@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=c1b9230cafbf';
-import {model} from './world.js?v=c1b9230cafbf';
+import {clamp} from './rules.js?v=1fa93a136172';
+import {model} from './world.js?v=1fa93a136172';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -14,6 +14,11 @@ export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
     +.18*h*h+.96*Math.sin(phase)+.18*Math.sin(2*phase))
     +cross*Math.sin(.33*(u*Math.cos(heading)-v*Math.sin(heading))-t*1.77);
 }
+export function districtPower(load,pond,bend,zone){
+  const limit=26+(zone*11)%24;
+  return 1-clamp((load+Math.min(7,pond/26)+bend*18-limit)/4,0,1);
+}
+
 export function buildScene(T,models){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.05,900);
   scene.background=new T.Color();scene.fog=new T.FogExp2(0x7893a0,.01);
@@ -370,6 +375,12 @@ export function buildScene(T,models){
     }
     roofs.push({roof,base,panel,panes,canopy,x,h,z,depth,w,limit:23+rand()*33});
   }
+  const zones=Array.from({length:8},()=>({bend:0,bulb:new T.MeshStandardMaterial({color:0x646970,emissive:0xffdfac})}));
+  const zoneAt=(side,row)=>(side>0?4:0)+Math.floor(row/2);
+  for(const {base,x,z} of roofs){
+    base.material=base.material.clone();
+    base.userData.zone=zoneAt(x,(-z-5)/11);
+  }
   const cars=[];
   const tire=new T.CylinderGeometry(1,1,1,12);
   for(const side of [-1,1]){
@@ -378,7 +389,7 @@ export function buildScene(T,models){
       const z=-j*11;
       const pole=new T.Group();city.add(pole);pole.position.set(side*4,1.5,z);
       mesh(pole,0x303f45,0,2.5,0,.1,5,.1);
-      mesh(pole,0xcdd6ce,-side*.45,5,0,1,.09,.22);
+      mesh(pole,0xcdd6ce,-side*.45,5,0,1,.12,.22).material=zones[zoneAt(side,j)].bulb;
       mesh(pole,0x38484d,0,.38,0,.22,.76,.22);
       mesh(pole,0x326887,0,3.7,.09,.68,.58,.04);
       mesh(pole,0xe0e3de,0,3.7,.12,.42,.08,.02);
@@ -634,9 +645,12 @@ export function buildScene(T,models){
       }
     }
     let fallen=0,broken=0,windowsBroken=0,snapped=0;
+    for(const zone of zones)zone.bend=0;
     for(const {pole,damage,j,side,limit} of cars){
       const direction=damage.get(v.area)?.direction??v.dir;
       const strain=clamp((v.roofLoad-limit)/22,0,1);
+      const zone=zones[zoneAt(side,j)];
+      zone.bend=Math.max(zone.bend,strain*strain);
       const bend=strain*strain*(.58+.13*Math.sin(j+side))+stress*.023*Math.sin(t*4+j);
       pole.rotation.set(bend*Math.sin(direction),0,-bend*Math.cos(direction));
     }
@@ -725,6 +739,15 @@ export function buildScene(T,models){
     const wet=clamp(v.rain/24,0,1);
     const cloud=clamp(.45*stress+v.rain/40,0,1);
     lamps.emissiveIntensity=2*(1-day)+cloud;
+    zones.forEach((zone,i)=>{
+      zone.power=districtPower(m.follow?v.peak:v.gridStress,v.pond,zone.bend,i);
+      zone.bulb.emissiveIntensity=zone.power*(2.7*(1-day)+cloud);
+    });
+    for(const {base} of roofs){
+      const power=zones[base.userData.zone].power;
+      base.material.roughness=.49-.31*wet;
+      base.material.emissive.setRGB(.9,.77,.64).multiplyScalar((1-day+.42*cloud*day)*power);
+    }
     m.splash=0;
     breakers.forEach((mist,i)=>{
       const x=i%27*3-39,age=wrap(t*.84+i*.381,1);
@@ -737,16 +760,18 @@ export function buildScene(T,models){
       mist.scale.set(3+age*(5+4*v.overlap),1+age*(4+5*v.overlap),1);
       mist.material.opacity=plume*(.14+.57*day+.24*v.overlap*(1-day));
     });
-    // Low, broken curtains of spray move with the resultant surface wind.
+    const squall=wet*clamp((v.wind-12)/32,0,1)*(1-.85*v.eye);
+    const surge=clamp(.38+.45*gust+.25*Math.sin(t*.84),0,1);
+    const curtain=Math.max(v.overlap*wet,squall*(.6+.4*surge));
     sheets.forEach((sheet,i)=>{
-      sheet.visible=!reduced&&v.overlap>0&&(i<9||m.theater.quality!=='low');
+      sheet.visible=!reduced&&curtain>.03&&(i<9||m.theater.quality!=='low');
       if(!sheet.visible)return;
       const age=wrap(i*.618+t*(.05+.003*v.wind),1);
       const along=age*90-45,side=wrap(i*17,59)-29;
       const lift=Math.sin(age*Math.PI);
       sheet.position.set(dx*along-dz*side,1.9+lift*(1+i%4),dz*along+dx*side-10);
-      sheet.scale.set(12+lift*14,2+lift*(3+i%5),1);
-      sheet.material.opacity=v.overlap*wet*lift*(.17+.11*day);
+      sheet.scale.set(12+lift*14,2+lift*(3+i%5+(i%3===0?14:0)),1);
+      sheet.material.opacity=curtain*lift*(.18+.19*day);
     });
     ambient.intensity=.35+.59*day;
     scene.background.lerp(new T.Color(0x86bfea),v.eye*.65).lerp(new T.Color(0x14253e),1-day);
@@ -762,6 +787,7 @@ export function buildScene(T,models){
     sun.intensity*=1-.48*cloud;
     ambient.intensity*=1-.23*cloud;
     scene.fog.density+=cloud*.006+gust*clamp(v.rain/30,0,1)*.009;
+    scene.fog.density+=squall*(.019+.048*surge);
     scud.children.forEach((p,i)=>{
       const distance=wrap(i*137+t*2,460)-230,side=i*79%440-220;
       p.position.set(dx*distance-dz*side,49+i%8*4-23*cloud,dz*distance+dx*side);
@@ -821,7 +847,7 @@ export function buildScene(T,models){
       pos.setXYZ(j/3+1,x+dx*stress*.76,y-.47,z+dz*stress*.76);
     }
     pos.needsUpdate=true;
-    rain.material.opacity=reduced?0:Math.min(.44,v.rain*.016*(.85+.5*gust))*(.48+.52*day);
+    rain.material.opacity=reduced?0:Math.min(.64,v.rain*.016*(.85+.5*gust)+squall*.24*surge)*(.48+.52*day);
     const shadow=renderer.shadowMap.enabled;
     renderer.shadowMap.enabled=land;
     lens.visible=wet>.05&&!reduced&&m.theater.quality!=='low';

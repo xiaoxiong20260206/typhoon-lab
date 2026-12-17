@@ -1,8 +1,8 @@
-import {model} from './world.js?v=c1b9230cafbf';
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=c1b9230cafbf';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=c1b9230cafbf';
-import {PLACES} from './geo.js?v=c1b9230cafbf';
-import {StormGame} from './game.js?v=c1b9230cafbf';
+import {model} from './world.js?v=1fa93a136172';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=1fa93a136172';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=1fa93a136172';
+import {PLACES} from './geo.js?v=1fa93a136172';
+import {StormGame} from './game.js?v=1fa93a136172';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
