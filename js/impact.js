@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=47fd3c5e91a5';
-import {model} from './world.js?v=47fd3c5e91a5';
+import {clamp} from './rules.js?v=543ac5812968';
+import {model} from './world.js?v=543ac5812968';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -62,6 +62,7 @@ export function buildScene(T,models){
       return h;
     }
     void main(){
+      if(shoreline>.5 && p.y>-3.0 && abs(p.x)<115. && p.y<155.)discard;
       float d=distance(cameraPosition,vec3(p.x,p.z,-p.y));
       vec2 q=p.xy*.19;
       q+=.56*sin(q.yx*1.36+clock*.23)+.25*sin(q*2.1);
@@ -356,6 +357,13 @@ export function buildScene(T,models){
       canopy=new T.Group();city.add(canopy);
       canopy.position.set(x-Math.sign(x)*w/2,3.65,z-1.8);
       const side=-Math.sign(x);
+      for(let floor=1;floor<Math.min(floors,5);floor++){
+        if((j+floor+style)%3===0)continue;
+        const ledge=mesh(base,0x878c8c,side*.54,floor/floors-.5,0,.086,.05/floors,.64);
+        mesh(ledge,0x465158,side*.47,6,0,.065,12,.98);
+        mesh(ledge,0xc1c6c3,side*.47,12,0,.09,.6,1);
+        for(const end of [-1,1])mesh(ledge,0x596268,0,6,end*.49,1,12,.012);
+      }
       mesh(canopy,style%2?0x8d4335:0x306466,side*.66,0,1.8,1.32,.09,3.6);
       mesh(canopy,0xbbb6a3,side*1.3,-.1,1.8,.05,.23,3.6);
       for(const at of [.08,1.8,3.52])mesh(canopy,0x494d50,side*.66,.055,at,1.32,.04,.05);
@@ -368,13 +376,24 @@ export function buildScene(T,models){
     mesh(city,0xc1c4bd,side*3.5,1.52,-42,.09,.03,85);
     for(let j=0;j<8;j++){
       const z=-j*11;
-      mesh(city,0x303f45,side*4,4,z,.1,5,.1);
-      mesh(city,0xcdd6ce,side*3.55,6.5,z,1,.09,.22);
+      const pole=new T.Group();city.add(pole);pole.position.set(side*4,1.5,z);
+      mesh(pole,0x303f45,0,2.5,0,.1,5,.1);
+      mesh(pole,0xcdd6ce,-side*.45,5,0,1,.09,.22);
+      mesh(pole,0x38484d,0,.38,0,.22,.76,.22);
+      mesh(pole,0x326887,0,3.7,.09,.68,.58,.04);
+      mesh(pole,0xe0e3de,0,3.7,.12,.42,.08,.02);
       const car=mesh(city,[0x83372a,0x263748,0xbfbcb5][j%3],side*2.6,1.91,z-4,1.45,.75,3.4);
-      cars.push({car,start:car.position.clone(),side,j});
+      cars.push({car,start:car.position.clone(),side,j,pole,limit:33+(j*7+side*3+13)%17});
       mesh(car,0x1b3141,0,.74,0,.9,.65,.6);
-      mesh(car,0xd9dcda,0,1.06,0,.89,.075,.58);
+      mesh(car,0x879498,0,1.06,0,.84,.075,.48);
+      mesh(car,0x101a21,0,.22,.507,.39,.27,.025);
+      mesh(car,0xced4cf,0,-.05,.519,.22,.11,.02);
+      mesh(car,0x283339,0,-.27,.49,.96,.16,.08);
+      mesh(car,0x365365,0,.77,.276,.86,.58,.035).rotation.x=-.21;
       for(const edge of [-1,1]){
+        mesh(car,0x556066,edge*.46,.77,0,.04,.61,.04);
+        mesh(car,0x263540,edge*.54,.66,.24,.16,.14,.047);
+        mesh(car,0x56636a,edge*.43,.77,.275,.046,.61,.04).rotation.x=-.21;
         for(const axle of [-1,1])mesh(car,0x171b1e,edge*.46,-.1,axle*.31,.19,.22,.086,tire).rotation.z=Math.PI/2;
         mesh(car,0xffdfaf,edge*.32,.12,.505,.2,.19,.02);
         mesh(car,0x911e18,edge*.32,.12,-.505,.2,.19,.02);
@@ -417,9 +436,34 @@ export function buildScene(T,models){
     scraps.push(mesh(scene,i%4?0x556238:i%8?0xb97754:0x94a29f,0,0,0,.4+rand(),.08,.4));
   }
   const chips=Array.from({length:72},()=>mesh(city,0xbcd6df,0,0,0,.068,.12,.014));
-  const flood=new T.Mesh(new T.PlaneGeometry(210,148),new T.MeshPhongMaterial({color:0x142933,transparent:true,opacity:.53,shininess:90}));
-  const ripples=leaves.clone();ripples.wrapS=ripples.wrapT=T.RepeatWrapping;
-  ripples.repeat.set(36,55);ripples.needsUpdate=true;
+  const streetWater={time:water.clock,daylight:water.day,depth:{value:0},rainfall:{value:0},windAxis:water.axis};
+  const flood=new T.Mesh(new T.PlaneGeometry(210,148),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:streetWater,
+    vertexShader:`varying vec3 world;
+      void main(){world=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
+    fragmentShader:`varying vec3 world;
+      uniform float time,daylight,depth,rainfall;
+      uniform vec2 windAxis;
+      void main(){
+        vec2 p=world.xz;
+        float dist=length(cameraPosition-world);
+        float pool=sin(p.x*2.2+sin(p.y))+sin(p.y*1.6+.6*cos(p.x*3.));
+        float coverage=smoothstep(-.4,.5,pool+min(depth*25.,3.)-1.1);
+        vec2 cell=p*3.2;
+        float seed=fract(sin(dot(floor(cell),vec2(41.5,73.3)))*4375.);
+        vec2 center=.24+.52*fract(seed*vec2(19.3,47.7));
+        float age=fract(time*(1.4+seed)+seed*11.);
+        float radius=age*(.16+.08*seed);
+        float ring=(1.-smoothstep(.005,.041,abs(length(fract(cell)-center)-radius)))*(1.-age)*rainfall;
+        float flow=sin(19.*p.x+2.*sin(p.y*3.-time*3.)+time*windAxis.x*5.)*
+                   sin(9.*p.y-time*3.+sin(6.*p.x));
+        float sheen=pow(1.-normalize(cameraPosition-world).y,3.);
+        vec3 color=mix(vec3(.09,.16,.18),vec3(.55,.65,.69),clamp(.16+sheen+.09*flow,0.,1.));
+        color+=vec3(.32*ring+.04*flow)*(1.-smoothstep(7.,26.,dist));
+        gl_FragColor=vec4(color*(.28+.72*daylight),coverage*min(.89,.36+depth*1.3));
+      }`
+  }));
   city.add(flood);flood.rotation.x=-Math.PI/2;flood.position.z=-71;
   const sh=new T.Group(),tokyo=new T.Group();scene.add(sh,tokyo);
   const steel=0xe1e3df,red=0xdc432b;
@@ -518,9 +562,11 @@ export function buildScene(T,models){
     water.axis.value.set(Math.cos(v.dir),-Math.sin(v.dir));water.shoreline.value=m.coast?1:0;
     water.clock.value=t;water.storm.value=waves*(sh.visible?.34:1);
     sea.position.y=waves*1.3-.3;
-    flood.material.normalMap=ripples;ripples.offset.set(t*.07,t*.03);
-    flood.material.normalScale.set(.15,.15);
-    flood.position.y=m.follow?1.1+Math.min(1.3,v.total*.004)+waves*.48:1.46+Math.min(1.45,v.pond*.004);
+    const depth=clamp((m.follow?v.total:v.pond)*.004,0,1.45);
+    streetWater.depth.value=depth;
+    streetWater.rainfall.value=clamp(v.rain/24,0,1);
+    flood.visible=depth>.001||v.rain>.5;
+    flood.position.y=1.506+depth;
     const heading=v.cross?.dir||0,cross=Math.min(.75,(v.cross?.wind||0)*.012*(1+.45*v.overlap));
     water.interference.value.set(Math.cos(heading),-Math.sin(heading),cross);
     const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir,cross,heading);
@@ -540,7 +586,7 @@ export function buildScene(T,models){
 
     if(m.damageSeries!==m.data){
       m.damageSeries=m.data;
-      for(const item of [...trees,...roofs]){
+      for(const item of [...trees,...roofs,...cars]){
         const key=item.pivot?'treeLoad':'roofLoad';
         item.damage=new Map();
         m.data.forEach((sample,i)=>{
@@ -564,6 +610,12 @@ export function buildScene(T,models){
       }
     }
     let fallen=0,broken=0,windowsBroken=0,snapped=0;
+    for(const {pole,damage,j,side,limit} of cars){
+      const direction=damage.get(v.area)?.direction??v.dir;
+      const strain=clamp((v.roofLoad-limit)/22,0,1);
+      const bend=strain*strain*(.58+.13*Math.sin(j+side))+stress*.023*Math.sin(t*4+j);
+      pole.rotation.set(bend*Math.sin(direction),0,-bend*Math.cos(direction));
+    }
     const hits=[];
     let used=0;
     const hit=(kind,x,z)=>hits.push({kind,x,z});
