@@ -1,8 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=c87057445cb4';
-import {buildScene} from './impact.js?v=c87057445cb4';
-import {PLACES} from './geo.js?v=c87057445cb4';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=28ff2b8d54f7';
+import {buildScene} from './impact.js?v=28ff2b8d54f7';
+import {PLACES} from './geo.js?v=28ff2b8d54f7';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=c87057445cb4';
+import {distance,radiusAt,windRings} from './rules.js?v=28ff2b8d54f7';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -186,7 +186,7 @@ export class StormGame{
      $('siteRate').textContent=this.rate+'×';
    };
    const hud=$('gameHud'),plot=$('profilePlot');
-   this.captions=true;
+   this.captions=false;
    const voice=document.createElement('button');
    voice.id='voiceGuide';voice.textContent='中文旁白';voice.setAttribute('aria-pressed','false');
    $('captionToggle').after(voice);
@@ -236,20 +236,40 @@ export class StormGame{
    $('localPlay').onclick=()=>{if(this.hour>=this.end)this.hour=0;this.play=!this.play;};
    $('peakWind').onclick=()=>{this.hour=this.peakTime;this.play=false;};
    for(const b of hud.querySelectorAll('[data-cam]'))b.onclick=()=>this.camera(+b.dataset.cam);
-   $('clearView').onclick=()=>{
-     const clean=hud.classList.toggle('clear-view');
-     $('clearView').textContent=clean?'展开面板':'收起面板';
-     $('clearView').setAttribute('aria-pressed',clean);
+   const toggle=$('menuToggle'),options=$('siteOptions');
+   const menu=open=>{
+     options.hidden=!open;
+     toggle.setAttribute('aria-expanded',String(open));
+     if(open)options.scrollTop=0;
+     else for(const item of options.querySelectorAll('details[open]'))item.open=false;
    };
+   toggle.onclick=()=>menu(options.hidden);
+   options.addEventListener('click',e=>{
+     if(!e.target.closest('button'))return;
+     menu(false);
+     if(this.active&&!document.querySelector('dialog[open]'))toggle.focus({preventScroll:true});
+   });
+   hud.addEventListener('keydown',e=>{
+     if(e.key!=='Escape'||$('stationDialog').open)return;
+     if(!options.hidden)menu(false);
+     else if(!$('radarPanel').hidden)$('radarToggle').click();
+     else return;
+     e.stopPropagation();
+     toggle.focus({preventScroll:true});
+   });
    let drag;
    hud.onpointerdown=e=>{
+     if(!options.hidden&&!$('siteMenu').contains(e.target)){
+       menu(false);
+       if(e.target===hud)return;
+     }
      if(e.target!==hud)return;
      if(this.auto)this.heldShot=this.shotHour;
      hud.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,this.angle,this.zoom];
    };
    hud.onpointermove=e=>{if(drag){this.angle=drag[2]+(e.clientX-drag[0])*.009;this.zoom=clamp(drag[3]+(e.clientY-drag[1])*.006,.4,2);}};
    hud.onlostpointercapture=()=>drag=null;
-   hud.onwheel=e=>{e.preventDefault();this.zoom=clamp(this.zoom+e.deltaY*.001,.4,2);};
+   hud.onwheel=e=>{if(e.target!==hud)return;e.preventDefault();this.zoom=clamp(this.zoom+e.deltaY*.001,.4,2);};
  }
  camera(i){
    this.heldShot=null;
