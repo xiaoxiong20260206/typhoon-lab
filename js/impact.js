@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=59434e9ecfcf';
-import {model} from './world.js?v=59434e9ecfcf';
+import {clamp} from './rules.js?v=cbe74463baed';
+import {model} from './world.js?v=cbe74463baed';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -351,7 +351,16 @@ export function buildScene(T,models){
       }
     }
     const panel=mesh(city,style%2?0x99a7ac:0x997761,x,h+1.8,z,2.1,.08,1.1);
-    roofs.push({roof,base,panel,panes,x,h,z,depth,w,limit:23+rand()*33});
+    let canopy;
+    if(Math.abs(i)<=2&&j<5){
+      canopy=new T.Group();city.add(canopy);
+      canopy.position.set(x-Math.sign(x)*w/2,3.65,z-1.8);
+      const side=-Math.sign(x);
+      mesh(canopy,style%2?0x8d4335:0x306466,side*.66,0,1.8,1.32,.09,3.6);
+      mesh(canopy,0xbbb6a3,side*1.3,-.1,1.8,.05,.23,3.6);
+      for(const at of [.08,1.8,3.52])mesh(canopy,0x494d50,side*.66,.055,at,1.32,.04,.05);
+    }
+    roofs.push({roof,base,panel,panes,canopy,x,h,z,depth,w,limit:23+rand()*33});
   }
   const cars=[];
   const tire=new T.CylinderGeometry(1,1,1,12);
@@ -397,12 +406,17 @@ export function buildScene(T,models){
       }
     }
     const root=mesh(pivot,0x49372a,0,.05,0,.73,.21,.59,leaf);
-    trees.push({pivot,top,root,sprays,x,z,snap:i%3===1,limit:19+rand()*34});
+    const split=new T.Group();pivot.add(split);
+    if(i%3===1)for(let s=0;s<5;s++){
+      mesh(split,0xc69968,.08*Math.cos(s*2),1.65,.08*Math.sin(s*2),.04,.14+s*.065,.045).rotation.z=.15*s-.3;
+    }
+    trees.push({pivot,top,root,split,sprays,x,z,snap:i%3===1,limit:19+rand()*34});
   }
   for(let j=0;j<25;j++)mesh(city,0xf6cc84,0,1.52,-j*3,.15,.03,1.6);
   for(let i=0;i<115;i++){
     scraps.push(mesh(scene,i%4?0x556238:i%8?0xb97754:0x94a29f,0,0,0,.4+rand(),.08,.4));
   }
+  const chips=Array.from({length:72},()=>mesh(city,0xbcd6df,0,0,0,.068,.12,.014));
   const flood=new T.Mesh(new T.PlaneGeometry(210,148),new T.MeshPhongMaterial({color:0x142933,transparent:true,opacity:.53,shininess:90}));
   const ripples=leaves.clone();ripples.wrapS=ripples.wrapT=T.RepeatWrapping;
   ripples.repeat.set(36,55);ripples.needsUpdate=true;
@@ -533,15 +547,33 @@ export function buildScene(T,models){
           if(sample[key]<item.limit||item.damage.has(sample.area))return;
           const prev=m.data[i-1];
           const start=prev?.area===sample.area?i-1+(item.limit-prev[key])/(sample[key]-prev[key]):i;
-          item.damage.set(sample.area,{start,direction:sample.dir});
+          const breaks=item.panes?.map((_,n)=>{
+            const exposure=n%2?Math.sign(item.x)*Math.cos(sample.dir):-Math.sin(sample.dir);
+            const threshold=item.limit+3+n*2.3-4*exposure;
+            for(let j=i;j<m.data.length;j++){
+              const s=m.data[j],p=m.data[j-1];
+              if(s.area!==sample.area||s.roofLoad<threshold)continue;
+              const at=p?.area===s.area&&p.roofLoad<threshold?
+                j-1+(threshold-p.roofLoad)/(s.roofLoad-p.roofLoad):j;
+              return Math.max(start+.08*n,at);
+            }
+            return Infinity;
+          });
+          item.damage.set(sample.area,{start,direction:sample.dir,breaks});
         });
       }
     }
     let fallen=0,broken=0,windowsBroken=0,snapped=0;
-    for(const {pivot,top,root,sprays,x,z,limit,damage,snap} of trees){
+    const hits=[];
+    let used=0;
+    const hit=(kind,x,z)=>hits.push({kind,x,z});
+    for(const {pivot,top,root,split,sprays,x,z,limit,damage,snap} of trees){
       const {start=Infinity,direction=v.dir}=damage.get(v.area)||{};
       const f=clamp((m.hour-start)/.68,0,1),k=f*f*(3-2*f);
       if(k>.5){fallen++;if(snap)snapped++;}
+      split.visible=snap&&k>.28;
+      if(k>.5&&!pivot.userData.down)hit(snap?'snap':'tree',x,z);
+      pivot.userData.down=k>.5;
       const phase=t*3.6+x*.36+z*.19;
       const bend=(1-k)*stress*(.34+.1*Math.sin(phase)+.13*gust);
       const turn=v.dir+k*Math.atan2(Math.sin(direction-v.dir),Math.cos(direction-v.dir));
@@ -555,24 +587,44 @@ export function buildScene(T,models){
         branch.rotation.z=.45*Math.cos(n)+bend*.62*Math.sin(phase*1.7+n);
       });
     }
-    for(const {roof,base,panel,panes,x,h,z,limit,damage,w,depth} of roofs){
+    for(const {roof,base,panel,panes,canopy,x,h,z,limit,damage,w,depth} of roofs){
       const {start=Infinity,direction=v.dir}=damage.get(v.area)||{};
       const reserved=sh.visible&&Math.abs(x)<=10&&z>=-16||tokyo.visible&&x===10&&z===-5;
       base.visible=roof.visible=panel.visible=!reserved;
+      if(canopy)canopy.visible=!reserved;
       if(reserved)continue;
       const height=h*(tokyo.visible?.62:sh.visible?1.13:1);
       base.scale.y=height;
       base.position.y=1.5+height*.5;
       roof.position.y=1.6+height;
       const age=m.hour-start;
+      if(canopy){
+        const sag=clamp(age/.27,0,1);
+        canopy.rotation.x=.09+sag*(.35+.32*Math.abs(Math.sin(x+z)));
+        canopy.rotation.z=Math.sign(x)*(.09+.4*sag+stress*(.05+.19*sag)*Math.sin(t*8+z));
+        if(sag>0&&!canopy.userData.loose)hit('metal',x,z);
+        canopy.userData.loose=sag>0;
+      }
       if(age>0)broken++;
       panes.forEach((face,n)=>{
-        const exposure=n%2?Math.sign(x)*Math.cos(direction):-Math.sin(direction);
-        face.visible=age>.08*n&&v.roofLoad>limit+3+n*2.3-4*exposure;
+        const was=face.visible;
+        const elapsed=m.hour-(damage.get(v.area)?.breaks[n]??Infinity);
+        face.visible=elapsed>=0;
+        if(face.visible&&!was)hit('glass',x,z);
+        if(!reduced&&elapsed>=0&&elapsed<.36)for(let j=0;j<9&&used<chips.length;j++){
+          const chip=chips[used++],f=Math.min(1,elapsed*(3+j*.16));
+          const p=face.position;
+          chip.visible=f<1;
+          chip.position.set(x+p.x*w+dx*f*2+Math.sin(j)*f,
+            1.68+(.5+p.y)*height*(1-f*f),z+p.z*depth+dz*f*2+Math.cos(j)*f);
+          chip.rotation.set(f*13,j+f*8,j);
+        }
         if(face.visible)windowsBroken++;
       });
       // A loose edge flutters before the sheet tears away. Equipment stays anchored.
       const k=clamp((age-.23)/.62,0,1);
+      if(k===1&&!panel.userData.landed)hit('metal',panel.position.x,panel.position.z);
+      panel.userData.landed=k===1;
       const lift=clamp(age/.23,0,1)*(1-k)*(.46+.23*stress*Math.sin(9*t+x));
       const drift=k*(4+limit*.09);
       panel.position.set(x-Math.sign(x)*(w*.5-1)+drift*Math.cos(direction),
@@ -580,6 +632,7 @@ export function buildScene(T,models){
         z+depth*.5-.5+drift*Math.sin(direction));
       panel.rotation.set(lift+k*Math.PI*2,direction*k,Math.PI*k);
     }
+    for(;used<chips.length;used++)chips[used].visible=false;
     scraps.forEach((obj,i)=>{
       const light=i%4!==0;
       obj.visible=land&&v.wind>(light?12:26)+i*.15;
@@ -722,6 +775,11 @@ export function buildScene(T,models){
       }
     }
     renderer.render(scene,camera);
+    m.impacts=hits.map(({kind,x,z})=>{
+      const p=new T.Vector3(x,3,z+city.position.z).applyMatrix4(camera.matrixWorldInverse);
+      const distance=p.length();
+      return {kind,distance,pan:p.x/Math.max(1,distance)};
+    });
     renderer.shadowMap.enabled=shadow;
     return {trees:land?fallen:0,roofs:land?broken:0,windows:land?windowsBroken:0,snapped:land?snapped:0};
   };

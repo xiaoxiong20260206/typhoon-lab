@@ -1,4 +1,4 @@
-import {soundMix} from './scene-math.js?v=59434e9ecfcf';
+import {soundMix} from './scene-math.js?v=cbe74463baed';
 
 export class StormSound{
   constructor(){this.enabled=false;this.volume=.4;this.eventCount=0;}
@@ -54,35 +54,56 @@ export class StormSound{
       }
       this.channels.street.filter.frequency.setTargetAtTime(330+wind*615+65*Math.sin(now*2),now,.18);
       const old=this.previous;
-      if(active&&old?.series===local&&storm.hour>old.hour&&storm.hour-old.hour<1&&now-(this.lastCrash??-10)>.22){
-        const roof=storm.damage?.roofs>old.damage?.roofs;
-        if(roof||storm.damage?.trees>old.damage?.trees)this.crash(roof);
+      if(active&&storm.city&&old?.city&&old.series===local&&old.area===storm.area&&
+         storm.hour>old.hour&&storm.hour-old.hour<1){
+        const played=new Set();
+        for(const event of (storm.impacts||[]).slice().sort((a,b)=>a.distance-b.distance)){
+          if(played.size>=2||played.has(event.kind)||now<(this.cooldown?.[event.kind]??0))continue;
+          this.crash(event);
+          played.add(event.kind);
+          (this.cooldown??={})[event.kind]=now+.24;
+        }
       }
     }
     this.previous=active&&local?storm:null;
     for(const key of ['wind','rain','bass','surf','street'])this.channels[key].gain.gain.setTargetAtTime(active?levels[key]:0,now,.35);
     this.channels.wind.filter.frequency.setTargetAtTime(450+(storm?.wind||0)*22,now,.5);
   }
-  crash(roof){
-    const c=this.ctx,t=c.currentTime;
-    this.lastCrash=t;this.eventCount++;
-    const src=c.createBufferSource(),filter=c.createBiquadFilter(),g=c.createGain();
-    src.buffer=this.channels.rain.source.buffer;
-    filter.type='bandpass';filter.frequency.value=roof?1700:850;
-    filter.frequency.exponentialRampToValueAtTime(roof?130:280,t+.26);
-    g.gain.value=.001;g.gain.linearRampToValueAtTime(.84,t+.008);
-    g.gain.exponentialRampToValueAtTime(.001,t+(roof?.55:.19));
-    src.connect(filter);filter.connect(g);g.connect(this.master);
-    src.start(t,Math.random()*3,.6);
-    src.onended=()=>{src.disconnect();filter.disconnect();g.disconnect();};
+  crash({kind,distance,pan}){
+    const c=this.ctx,t=c.currentTime+Math.min(.18,distance/343);
+    this.eventCount++;
+    const counts=this.impacts??={};
+    counts[kind]=(counts[kind]||0)+1;
+    const out=c.createGain();
+    out.gain.value=1/(1+distance*.045);
+    if(c.createStereoPanner){
+      const p=c.createStereoPanner();p.pan.value=pan;out.connect(p);p.connect(this.weatherBus);
+    }else out.connect(this.weatherBus);
+    const noise=(delay,hz,len,vol)=>this.burst(t+delay,hz,len,vol,out);
+    const ring=(delay,hz,length,volume)=>{
+      const o=c.createOscillator(),g=c.createGain(),at=t+delay;
+      o.frequency.value=hz*(.96+.08*Math.random());
+      g.gain.setValueAtTime(volume,at);g.gain.exponentialRampToValueAtTime(.0001,at+length);
+      o.connect(g);g.connect(out);o.start(at);o.stop(at+length);
+    };
+    if(kind==='glass'){
+      noise(0,5100,.13,1.25);
+      for(let i=0;i<6;i++)ring(i*.047,2350+Math.random()*3700,.14,.068/(1+i*.4));
+    }else if(kind==='metal'){
+      noise(0,840,.23,1.1);
+      ring(0,271,.53,.14);ring(.013,703,.36,.084);ring(.17,442,.25,.053);
+    }else{
+      if(kind==='snap')for(let i=0;i<4;i++)noise(i*.028,2150-i*390,.07,1.3);
+      noise(.12,185,.36,1.8);noise(.15,940,.42,.65);ring(.12,77,.27,.21);
+    }
   }
-  burst(t,hz,duration,level){
+  burst(t,hz,duration,level,bus=this.weatherBus){
     const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
     s.buffer=this.channels.rain.source.buffer;
     f.type='bandpass';f.frequency.value=hz;f.Q.value=hz>500?3:.76;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.006);
     g.gain.exponentialRampToValueAtTime(.001,t+duration);
-    s.connect(f);f.connect(g);g.connect(this.weatherBus);
+    s.connect(f);f.connect(g);g.connect(bus);
     s.start(t,Math.random()*(4-duration),duration);
     s.onended=()=>{s.disconnect();f.disconnect();g.disconnect();};
   }
@@ -105,5 +126,5 @@ export class StormSound{
     o.connect(g);g.connect(this.master);o.start();o.stop(now+.35);o.onended=()=>{o.disconnect();g.disconnect();};
   }
   async visibility(hidden){if(!this.ctx)return;if(hidden)await this.ctx.suspend();else if(this.enabled)await this.ctx.resume();}
-  get diagnostics(){let rms=0;if(this.analyser&&this.ctx.state==='running'){const samples=new Float32Array(256);this.analyser.getFloatTimeDomainData(samples);rms=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length);}return {enabled:this.enabled,volume:this.volume,state:this.ctx?.state||'uninitialized',eventCount:this.eventCount,rms};}
+  get diagnostics(){let rms=0;if(this.analyser&&this.ctx.state==='running'){const samples=new Float32Array(256);this.analyser.getFloatTimeDomainData(samples);rms=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length);}return {enabled:this.enabled,volume:this.volume,state:this.ctx?.state||'uninitialized',impacts:this.impacts,eventCount:this.eventCount,rms};}
 }
