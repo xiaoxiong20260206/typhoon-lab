@@ -1,6 +1,6 @@
-import {$} from './panels.js?v=2f486a24a1e7';
-import {describe,displayName} from './rules.js?v=2f486a24a1e7';
-import {cleanCustomName} from './naming.js?v=2f486a24a1e7';
+import {$} from './panels.js?v=c87057445cb4';
+import {describe,displayName} from './rules.js?v=c87057445cb4';
+import {cleanCustomName} from './naming.js?v=c87057445cb4';
 
 const stormLabel=storm=>displayName(storm);
 

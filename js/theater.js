@@ -1,8 +1,8 @@
-import {model} from './world.js?v=2f486a24a1e7';
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=2f486a24a1e7';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=2f486a24a1e7';
-import {PLACES} from './geo.js?v=2f486a24a1e7';
-import {StormGame} from './game.js?v=2f486a24a1e7';
+import {model} from './world.js?v=c87057445cb4';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=c87057445cb4';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=c87057445cb4';
+import {PLACES} from './geo.js?v=c87057445cb4';
+import {StormGame} from './game.js?v=c87057445cb4';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -105,7 +105,12 @@ export class StormTheater{
   resize(){
     if(this.game)this.game.still=null;
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;
-    this.renderer.setPixelRatio(this.ratio);this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.dirty=true;this.labelClock=1;
+    if(this.drawWidth!==w||this.drawHeight!==h||this.drawRatio!==this.ratio){
+      this.renderer.setDrawingBufferSize(w,h,this.ratio);
+      this.drawWidth=w;this.drawHeight=h;this.drawRatio=this.ratio;
+      this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
+    }
+    this.dirty=true;this.labelClock=1;
     for(const item of this.storms.values())item.labelWidth=0;
   }
   setActive(active){this.active=active&&!this.failed;this.canvas.hidden=!this.active;this.labels.hidden=!this.active;if(this.active){this.resize();this.sync(true);}}
@@ -231,10 +236,32 @@ export class StormTheater{
     for(const [key,line] of this.lines)if(!this.usedLines.has(key)){line.geometry.dispose();line.material.dispose();this.overlays.remove(line);this.lines.delete(key);}
     this.dirty=true;this.labelClock=1;
   }
+  adapt(dt,playing){
+    if(!playing||this.quality!=='auto'){
+      this.fpsTime=this.fpsFrames=0;
+      return;
+    }
+    if(dt<=0)return;
+    this.fpsTime=(this.fpsTime||0)+dt;
+    this.fpsFrames=(this.fpsFrames||0)+1;
+    if(this.fpsTime<2)return;
+    const fps=this.fpsFrames/this.fpsTime;
+    const ceiling=Math.min(devicePixelRatio,1.6);
+    let next=this.ratio;
+    if(fps<32)next=Math.max(Math.min(1,ceiling),this.ratio-.25);
+    else if(fps>54&&this.ratio<ceiling){
+      if(this.fpsTime<10)return;
+      next=Math.min(ceiling,this.ratio+.125);
+    }
+    this.fpsTime=this.fpsFrames=0;
+    if(next!==this.ratio){this.ratio=next;this.resize();}
+  }
   update(dt,playing,reduced){
     if(!this.active||this.failed||!this.map.frame)return;
-    const T=this.T,s=this.map.frame.storms.find(s=>s.id===this.map.selected)||this.map.frame.storms[0];
+    this.adapt(dt,this.game.active?this.game.play:playing&&!reduced);
     if(this.game.active){this.game.update(dt,reduced);return;}
+    if(!playing&&!this.dirty&&this.settled&&this.introAge>1.5&&this.mode!=='orbit')return;
+    const T=this.T,s=this.map.frame.storms.find(s=>s.id===this.map.selected)||this.map.frame.storms[0];
     const p=this.mode==='overview'||!s?surfacePoint(137.5,27.5):surfacePoint(s.lon,s.lat,.45);
     this.desiredTarget.set(p.x,p.y,p.z);
     this.introAge+=dt;this.labelClock+=dt;
@@ -250,10 +277,10 @@ export class StormTheater{
     const moving=this.camera.position.distanceTo(desired)>.015||this.target.distanceTo(this.desiredTarget)>.015;
     const k=reduced||!this.initialized?1:1-Math.exp(-dt*5);this.camera.position.lerp(desired,k);this.target.lerp(this.desiredTarget,k);this.camera.lookAt(this.target);this.initialized=true;
     if(playing&&!reduced){this.visualTime+=dt;this.water.material.uniforms.time.value=this.visualTime;for(const item of this.storms.values()){const spin=this.visualTime*(.015+item.storm.wind*.0006);item.spinQuaternion.setFromAxisAngle(new T.Vector3(0,1,0),spin);item.group.quaternion.copy(item.baseQuaternion).multiply(item.spinQuaternion);item.sheet.rotation.y=-spin*.10;item.cloud.rotation.y=spin*.08;}}
+    this.settled=!moving;
     if(!this.dirty&&!moving&&(!playing||reduced))return;
     const changed=this.dirty;this.renderer.render(this.scene,this.camera);this.frameCount++;this.dirty=false;
     if(changed||this.labelClock>=.12){this.positionLabels();this.labelClock=0;}
-    if(this.quality==='auto'&&playing){this.fpsTime=(this.fpsTime||0)+dt;this.fpsFrames=(this.fpsFrames||0)+1;if(this.fpsTime>3){if(this.fpsFrames/this.fpsTime<24&&this.ratio>1){this.ratio=Math.max(1,this.ratio-.25);this.resize();}this.fpsTime=0;this.fpsFrames=0;}}
   }
   screen(lon,lat,height=0){const p=vec(this.T,surfacePoint(lon,lat,height)).project(this.camera);return {x:(p.x+1)*this.canvas.clientWidth/2,y:(1-p.y)*this.canvas.clientHeight/2,z:p.z,front:this.frontFacing(lon,lat)};}
   frontFacing(lon,lat){

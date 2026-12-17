@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=2f486a24a1e7';
-import {model} from './world.js?v=2f486a24a1e7';
+import {clamp} from './rules.js?v=c87057445cb4';
+import {model} from './world.js?v=c87057445cb4';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -410,6 +410,7 @@ export function buildScene(T,models){
   const zones=Array.from({length:8},()=>({bend:0,bulb:new T.MeshStandardMaterial({color:0x646970,emissive:0xffdfac})}));
   const zoneAt=(side,row)=>(side>0?4:0)+Math.floor(row/2);
   for(const {base,x,z} of roofs){
+    if(z<-38)base.traverse(part=>{part.castShadow=false;});
     base.material=base.material.clone();
     base.userData.zone=zoneAt(x,(-z-5)/11);
   }
@@ -892,7 +893,7 @@ export function buildScene(T,models){
     const reflective=(street||m.coast&&sea.visible)&&m.theater.quality!=='low'&&m.cam!==4;
     water.reflected.value=reflective&&!street?1:0;
     streetWater.reflected.value=reflective&&street?1:0;
-    if(reflective&&(!m.play||reduced||mirrorStreet!==street||mirrorData!==m.data||mirrorCam!==m.cam||Math.abs(t-mirrorTime)>=.1)){
+    if(reflective&&(!m.play||reduced||mirrorStreet!==street||mirrorData!==m.data||mirrorCam!==m.cam||Math.abs(t-mirrorTime)>=(m.theater.ratio<1.2?.18:.1))){
       mirrorData=m.data;mirrorCam=m.cam;mirrorTime=t;
       mirrorStreet=street;
       const level=street?flood.position.y:sea.position.y;

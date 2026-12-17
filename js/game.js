@@ -1,8 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=2f486a24a1e7';
-import {buildScene} from './impact.js?v=2f486a24a1e7';
-import {PLACES} from './geo.js?v=2f486a24a1e7';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=c87057445cb4';
+import {buildScene} from './impact.js?v=c87057445cb4';
+import {PLACES} from './geo.js?v=c87057445cb4';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=2f486a24a1e7';
+import {distance,radiusAt,windRings} from './rules.js?v=c87057445cb4';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -31,6 +31,11 @@ export const stations=[
 ].map(([name,lon,lat])=>({name,lon,lat,island:/岛$|^(塞班|帕劳|那霸|马朱罗)$/.test(name)}));
 
 // A viewing index, never a replacement for the station's wind and rainfall.
+function writeLabel(id,text){
+  const node=$(id);
+  if(node.textContent!==text)node.textContent=text;
+}
+
 export function overlap(hits,wind,rain){
   const sources=hits.filter(h=>h.wind>=10||h.rain>=5);
   if(sources.length<2)return {score:0,load:0,count:sources.length};
@@ -514,10 +519,10 @@ export class StormGame{
      this.upcoming=this.report.find(r=>r.hour!==null&&r.hour>i);
      $('nextStorm').disabled=!this.upcoming;
    }
-   $('highlights').setAttribute('aria-pressed',this.auto);
-   $('highlights').textContent=this.auto?'退出回放':'精彩回放';
-   $('siteRate').textContent=rate+'×';
-   $('liveCue').textContent=this.auto?highlightAt(this.cues,this.hour).label:'';
+   if($('highlights').getAttribute('aria-pressed')!==String(this.auto))$('highlights').setAttribute('aria-pressed',this.auto);
+   writeLabel('highlights',this.auto?'退出回放':'精彩回放');
+   writeLabel('siteRate',rate+'×');
+   writeLabel('liveCue',this.auto?highlightAt(this.cues,this.hour).label:'');
    const v={};
    v.gridStress=a.gridStress+f*(b.gridStress-a.gridStress);
    v.cross=a.hits[1];
@@ -533,7 +538,7 @@ export class StormGame{
    const from=['西','西北','北','东北','东','东南','南','西南'][(Math.round(v.dir*4/Math.PI)+8)%8];
    const phase=this.follow?a.grade+(a.pressure&&a.status!=='dissipated'?' · 中心 '+Math.round(a.pressure)+' hPa':''):
      (a.eye?'模拟眼区 · ':'')+'累计 '+v.accum.toFixed(1)+' mm'+(this.city?' · '+(v.pond>160?'深积水':v.pond>60?'明显积水':v.pond>10?'浅积水':'无积水'):'');
-   $('sitePhase').textContent=phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级');
+   writeLabel('sitePhase',phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级'));
    const {storm,example,ids}=this.site;
    $('siteTitle').textContent=this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
      (this.region||this.station?.name||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
@@ -569,11 +574,11 @@ export class StormGame{
    }
    this.swell=v.swell;
    this.narrate();
-   $('localWind').textContent=v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h';
-   $('damage').textContent=this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs:this.follow?'':' · 外海');
-   $('localTime').textContent='+'+this.hour.toFixed(1)+'h';
+   writeLabel('localWind',v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
+   writeLabel('damage',this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs:this.follow?'':' · 外海'));
+   writeLabel('localTime','+'+this.hour.toFixed(1)+'h');
    $('localHour').value=this.hour;
-   $('localPlay').textContent=this.play?'暂停':this.hour>=this.end?'重播':'播放';
+   writeLabel('localPlay',this.play?'暂停':this.hour>=this.end?'重播':'播放');
    if(finishing&&this.hour===this.end&&!this.follow&&!$('stationDialog').open)this.compare();
    this.notify();
  }
