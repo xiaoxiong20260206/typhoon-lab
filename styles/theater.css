@@ -161,7 +161,21 @@ body.game-active #mapStage #mapOverlap{display:none!important}
 #overlapDialog small,#scanStatus{display:block;color:#bbd2da;line-height:1.5;margin:8px 0}
 #hotspots button{display:block;width:100%;height:auto;text-align:left;padding:10px 12px;line-height:1.5;margin:6px 0;background:#102e3c;color:#d4e6ed;border:1px solid #345463;white-space:normal;font-size:14px}
 #hotspots strong{display:block;color:#86edd7;font-size:16px}
-#hotspots button:first-child strong,#findOverlap{color:#ffd089}
+#findOverlap{color:#ffd089}
+#rankModes:not([hidden]){display:grid;grid-template-columns:.75fr repeat(3,1fr);gap:3px;margin:10px 0}
+#rankModes button{padding:0 2px;min-height:44px;font-size:14px;color:#c2d9e5;background:#133344;border:1px solid #33576a;border-radius:6px}
+#rankModes button[aria-pressed=true]{background:#98efdb;color:#072631!important;border-color:#98efdb;font-weight:700;opacity:1}
+#hotspots b{float:right;font-size:13px;line-height:24px}
+#hotspots [data-level="0"]{color:#84e6a2}
+#hotspots [data-level="1"]{color:#ffe281}
+#hotspots [data-level="2"]{color:#ffa45f}
+#hotspots [data-level="3"]{color:#ff8186}
+#hotspots strong{color:#effaff;font-size:15px}
+#hotspots button{font-variant-numeric:tabular-nums;clear:both}
+#hotspots strong{min-height:26px}
+#hotspots strong+span{clear:both;display:inline-block}
+@media(max-width:440px){#hotspots button{font-size:13px;padding:8px}#hotspots strong{font-size:14px}}
+@media(max-width:360px){#rankModes:not([hidden]){grid-template-columns:1fr 1fr}#hotspots b{float:none;display:block}}
 #hotspots button:hover,#hotspots button:focus-visible{border-color:#86edd7;background:#164051}
 @media(max-height:540px){#gameHud #impactStrip:not([hidden]){display:none}}
 #gameHud.clear-view footer,#gameHud.clear-view header div{display:none}

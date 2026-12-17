@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=cbe74463baed';
-import {summaryName,displayName,asymmetry} from './rules.js?v=cbe74463baed';
-import {makeLandTest} from './geo.js?v=cbe74463baed';
-import {localizeNames} from './names.js?v=cbe74463baed';
-import {PacificMap} from './map.js?v=cbe74463baed';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=cbe74463baed';
-import {bindForge} from './forge.js?v=cbe74463baed';
-import {bindStormLibrary} from './library.js?v=cbe74463baed';
-import {StormSound} from './sound.js?v=cbe74463baed';
-import {initShell} from './shell.js?v=cbe74463baed';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=cbe74463baed';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=cbe74463baed';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=47fd3c5e91a5';
+import {summaryName,displayName,asymmetry} from './rules.js?v=47fd3c5e91a5';
+import {makeLandTest} from './geo.js?v=47fd3c5e91a5';
+import {localizeNames} from './names.js?v=47fd3c5e91a5';
+import {PacificMap} from './map.js?v=47fd3c5e91a5';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=47fd3c5e91a5';
+import {bindForge} from './forge.js?v=47fd3c5e91a5';
+import {bindStormLibrary} from './library.js?v=47fd3c5e91a5';
+import {StormSound} from './sound.js?v=47fd3c5e91a5';
+import {initShell} from './shell.js?v=47fd3c5e91a5';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=47fd3c5e91a5';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=47fd3c5e91a5';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=cbe74463baed').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=47fd3c5e91a5').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -86,7 +86,7 @@ async function init(){
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
 }
 async function initTheater(polygons=map.polygons){
-  try{const {StormTheater}=await import('./theater.js?v=cbe74463baed');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
+  try{const {StormTheater}=await import('./theater.js?v=47fd3c5e91a5');theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);}
   catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
 }
 function set3D(active){
@@ -370,32 +370,51 @@ function bind(){
     const token=++scan,ids=new Set(state.visibleStorms),frames=run.frames;
     if(theater?.game.active)theater.game.play=false;
     state.playing=false;updatePlayback();
-    list.replaceChildren();dialog.showModal();
+    const modes=$('rankModes');
+    modes.hidden=true;
+    list.replaceChildren();dialog.showModal();dialog.scrollTop=0;
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow}=await import('./game.js?v=cbe74463baed');
-      const ranked=[],storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=47fd3c5e91a5');
+      const boards={score:[],wind:[],count:[],impact:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
         if(token!==scan||!dialog.open)return;
-        const best=bestWindow(observe(frames,ids,storm,point,()=>false).data);
-        if(best)ranked.push({...point,...best});
+        const {data}=observe(frames,ids,storm,point,()=>false);
+        for(const mode of Object.keys(boards)){
+          const best=bestWindow(data,mode);
+          if(best)boards[mode].push({...point,...best});
+        }
         if(performance.now()-tick>16){
           await new Promise(resolve=>setTimeout(resolve,0));tick=performance.now();
         }
       }
       if(token!==scan||!dialog.open)return;
-      status.textContent='地图已选 '+ids.size+' 场 · '+stations.length+' 个站点'+(ranked.length?' · '+ranked.length+' 处有叠加':'均未出现明显的同时影响');
-      for(const site of ranked.sort((a,b)=>b.score-a.score).slice(0,5)){
-        const {hour,start,end,name,count,wind,rain}=site;
+      const total=boards.score.length;
+      status.textContent='地图已选 '+ids.size+' 场 · '+stations.length+' 个站点'+(total?' · '+total+' 处有叠加':'均未出现明显的同时影响');
+      if(!total)return;
+      modes.hidden=false;
+      function show(mode){
+        for(const tab of modes.children)tab.setAttribute('aria-pressed',String(tab.dataset.rank===mode));
+        list.replaceChildren();
+        for(const [i,site] of boards[mode].sort((a,b)=>compareSites(mode,a,b)).slice(0,5).entries()){
+        const {hour,start,end,name,count,wind,rain,impact}=site;
         const row=document.createElement('button'),title=document.createElement('strong');
-        title.textContent=name+' · +'+hour+'h 峰值　'+count+'/'+ids.size+' 场 ↗';
-        row.append(title,'合成风 '+wind.toFixed(1)+' m/s · 雨强 '+rain.toFixed(1)+' mm/h',
-          document.createElement('br'),'叠加时段 +'+start+'h'+(end===start?'':' 至 +'+end+'h'));
+        const severity=document.createElement('b'),speed=document.createElement('span');
+        severity.dataset.level=impact>=70?3:impact>=45?2:impact>=20?1:0;
+        speed.dataset.level=wind>=41.5?3:wind>=32.7?2:wind>=17.2?1:0;
+        severity.textContent='灾损 '+impact+' · '+['轻微','中等','较重','严重'][severity.dataset.level];
+        title.textContent=(i+1)+'  '+name+' · '+count+'/'+ids.size+' 场';
+        speed.textContent='合成风 '+wind.toFixed(1)+' m/s';
+        row.append(severity,title,speed,' · 雨强 '+rain.toFixed(1)+' mm/h',
+          document.createElement('br'),'峰值 +'+hour+'h　叠加 +'+start+'h'+(end===start?'':' 至 +'+end+'h'));
         row.onclick=()=>{dialog.close();openSite(null,site);};
         list.append(row);
+        }
       }
+      for(const tab of modes.children)tab.onclick=()=>show(tab.dataset.rank);
+      show('score');
     }catch{status.textContent='站点计算失败，请关闭后重试。';}
   };
   $('chooseSite').onclick=$('pinSite').onclick=e=>{

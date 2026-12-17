@@ -1,8 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=cbe74463baed';
-import {buildScene} from './impact.js?v=cbe74463baed';
-import {PLACES} from './geo.js?v=cbe74463baed';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=47fd3c5e91a5';
+import {buildScene} from './impact.js?v=47fd3c5e91a5';
+import {PLACES} from './geo.js?v=47fd3c5e91a5';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=cbe74463baed';
+import {distance,radiusAt,windRings} from './rules.js?v=47fd3c5e91a5';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -41,15 +41,26 @@ export function overlap(hits,wind,rain){
     score:Math.sqrt(support*(wind/30+Math.log1p(rain/25)))};
 }
 
-export function bestWindow(data){
-  let hour=-1,score=0;
-  data.forEach((v,i)=>{if(v.overlap.score>score){score=v.overlap.score;hour=i;}});
+// Illustrative exposure, using the same loads as the street scene.
+export function impactIndex(v){
+  const load=(value,min,span)=>Math.max(0,Math.min(1,(value-min)/span));
+  return Math.round(35*load(v.treeLoad,19,34)+40*load(v.roofLoad,23,33)+25*load(v.pond,0,160));
+}
+export function compareSites(mode,a,b){
+  return b[mode]-a[mode]||(mode==='count'?b.wind-a.wind:0)||b.score-a.score;
+}
+export function bestWindow(data,mode='score'){
+  let hour=-1,best;
+  data.forEach((v,i)=>{
+    if(!v.overlap.score)return;
+    const candidate={score:v.overlap.score,count:v.overlap.count,wind:v.wind,rain:v.rain,impact:impactIndex(v)};
+    if(!best||compareSites(mode,candidate,best)<0){best=candidate;hour=i;}
+  });
   if(hour<0)return null;
   let start=hour,end=hour;
   while(data[start-1]?.overlap.score)start--;
   while(data[end+1]?.overlap.score)end++;
-  const {wind,rain,overlap:{count}}=data[hour];
-  return {score,hour,start,end,wind,rain,count};
+  return {...best,hour,start,end};
 }
 
 export function observe(frames,ids,storm,point,isLand){
