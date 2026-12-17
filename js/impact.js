@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=543ac5812968';
-import {model} from './world.js?v=543ac5812968';
+import {clamp} from './rules.js?v=c1b9230cafbf';
+import {model} from './world.js?v=c1b9230cafbf';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -27,7 +27,7 @@ export function buildScene(T,models){
   const water={gust:{value:0},flash:{value:0},day:{value:1},axis:{value:new T.Vector2()},shoreline:{value:0},origin:{value:new T.Vector2()},clock:{value:0},storm:{value:0}};
   const reflection=new T.WebGLRenderTarget(384,256);
   const mirror=camera.clone(),direction=new T.Vector3();
-  let mirrorTime=-1,mirrorData,mirrorCam;
+  let mirrorTime=-1,mirrorData,mirrorCam,mirrorStreet;
   const clip=[new T.Plane(new T.Vector3(0,1,0),0)];
   Object.assign(water,{reflectionMap:{value:reflection.texture},mirrorVP:{value:new T.Matrix4()},reflected:{value:0}});
   water.interference={value:new T.Vector3()};
@@ -436,7 +436,8 @@ export function buildScene(T,models){
     scraps.push(mesh(scene,i%4?0x556238:i%8?0xb97754:0x94a29f,0,0,0,.4+rand(),.08,.4));
   }
   const chips=Array.from({length:72},()=>mesh(city,0xbcd6df,0,0,0,.068,.12,.014));
-  const streetWater={time:water.clock,daylight:water.day,depth:{value:0},rainfall:{value:0},windAxis:water.axis};
+  const streetWater={time:water.clock,daylight:water.day,depth:{value:0},rainfall:{value:0},windAxis:water.axis,
+    reflected:{value:0},mirrorVP:water.mirrorVP,reflectionMap:water.reflectionMap};
   const flood=new T.Mesh(new T.PlaneGeometry(210,148),new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:streetWater,
     vertexShader:`varying vec3 world;
@@ -445,11 +446,15 @@ export function buildScene(T,models){
     fragmentShader:`varying vec3 world;
       uniform float time,daylight,depth,rainfall;
       uniform vec2 windAxis;
+      uniform sampler2D reflectionMap;
+      uniform mat4 mirrorVP;
+      uniform float reflected;
       void main(){
         vec2 p=world.xz;
         float dist=length(cameraPosition-world);
         float pool=sin(p.x*2.2+sin(p.y))+sin(p.y*1.6+.6*cos(p.x*3.));
-        float coverage=smoothstep(-.4,.5,pool+min(depth*25.,3.)-1.1);
+        float gutter=smoothstep(1.4,3.6,abs(p.x))*(1.-smoothstep(4.,4.6,abs(p.x)));
+        float coverage=smoothstep(-.4,.5,pool+gutter+min(depth*25.,3.8)-1.2);
         vec2 cell=p*3.2;
         float seed=fract(sin(dot(floor(cell),vec2(41.5,73.3)))*4375.);
         vec2 center=.24+.52*fract(seed*vec2(19.3,47.7));
@@ -461,10 +466,20 @@ export function buildScene(T,models){
         float sheen=pow(1.-normalize(cameraPosition-world).y,3.);
         vec3 color=mix(vec3(.09,.16,.18),vec3(.55,.65,.69),clamp(.16+sheen+.09*flow,0.,1.));
         color+=vec3(.32*ring+.04*flow)*(1.-smoothstep(7.,26.,dist));
-        gl_FragColor=vec4(color*(.28+.72*daylight),coverage*min(.89,.36+depth*1.3));
+        color*=.28+.72*daylight;
+        if(reflected>.5){
+          vec4 hit=mirrorVP*vec4(world,1.);
+          vec2 uv=hit.xy/max(.001,hit.w)*.5+.5;
+          uv+=vec2(flow*.005,flow*.014+ring*.028)*(.25+.75*rainfall);
+          vec3 imageColor=texture2D(reflectionMap,clamp(uv,.002,.998)).rgb;
+          color=mix(color,imageColor,.48+.33*sheen);
+        }
+        gl_FragColor=vec4(color,coverage*min(.91,.49+depth*1.8));
       }`
   }));
   city.add(flood);flood.rotation.x=-Math.PI/2;flood.position.z=-71;
+  const flotsam=Array.from({length:48},(_,i)=>mesh(city,i%4?0x777038:0x865338,
+    0,0,0,i%4?.08:.13,.018,i%4?.18:.46));
   const sh=new T.Group(),tokyo=new T.Group();scene.add(sh,tokyo);
   const steel=0xe1e3df,red=0xdc432b;
   function beam(group,color,a,b,width){
@@ -567,6 +582,15 @@ export function buildScene(T,models){
     streetWater.rainfall.value=clamp(v.rain/24,0,1);
     flood.visible=depth>.001||v.rain>.5;
     flood.position.y=1.506+depth;
+    flotsam.forEach((piece,i)=>{
+      piece.visible=land&&m.cam===1&&depth>.025+i*.002&&v.treeLoad>16+i*.32;
+      if(!piece.visible)return;
+      const phase=i*17+t*.9;
+      const drift=t*Math.min(1,depth*3)*(.45+.13*(i%5));
+      piece.position.set(1.68*Math.sin(i*13)+.26*Math.sin(phase)+dx*.32,
+        flood.position.y+.015+.009*Math.sin(phase*3),-wrap(i*13.42+drift,38));
+      piece.rotation.set(.08*Math.sin(phase),phase*.35,.12*Math.cos(phase));
+    });
     const heading=v.cross?.dir||0,cross=Math.min(.75,(v.cross?.wind||0)*.012*(1+.45*v.overlap));
     water.interference.value.set(Math.cos(heading),-Math.sin(heading),cross);
     const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir,cross,heading);
@@ -802,28 +826,31 @@ export function buildScene(T,models){
     renderer.shadowMap.enabled=land;
     lens.visible=wet>.05&&!reduced&&m.theater.quality!=='low';
     lens.material.uniforms.weather.value.set(renderer.domElement.width,renderer.domElement.height,t,wet);
-    const reflective=m.coast&&sea.visible&&m.theater.quality!=='low'&&m.cam!==4;
-    water.reflected.value=reflective?1:0;
-    if(reflective&&(!m.play||reduced||mirrorData!==m.data||mirrorCam!==m.cam||Math.abs(t-mirrorTime)>=.1)){
+    const street=land&&flood.visible&&m.cam===1;
+    const reflective=(street||m.coast&&sea.visible)&&m.theater.quality!=='low'&&m.cam!==4;
+    water.reflected.value=reflective&&!street?1:0;
+    streetWater.reflected.value=reflective&&street?1:0;
+    if(reflective&&(!m.play||reduced||mirrorStreet!==street||mirrorData!==m.data||mirrorCam!==m.cam||Math.abs(t-mirrorTime)>=.1)){
       mirrorData=m.data;mirrorCam=m.cam;mirrorTime=t;
-      const level=sea.position.y;
+      mirrorStreet=street;
+      const level=street?flood.position.y:sea.position.y;
       mirror.copy(camera);
       mirror.position.y=2*level-camera.position.y;
       camera.getWorldDirection(direction);direction.y*=-1;
       mirror.lookAt(direction.add(mirror.position));mirror.updateMatrixWorld();
       water.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
       const target=renderer.getRenderTarget(),planes=renderer.clippingPlanes,showLens=lens.visible;
+      const showSea=sea.visible,showFlood=flood.visible;
       try{
         clip[0].constant=-level;
         renderer.clippingPlanes=clip;
-        sea.visible=rain.visible=lens.visible=false;
+        flood.visible=sea.visible=rain.visible=lens.visible=false;
         renderer.shadowMap.enabled=false;
         renderer.setRenderTarget(reflection);renderer.render(scene,mirror);
-        water.reflected.value=1;
       }finally{
         renderer.setRenderTarget(target);renderer.clippingPlanes=planes;
         renderer.shadowMap.enabled=land;
-        sea.visible=rain.visible=true;lens.visible=showLens;
+        flood.visible=showFlood;sea.visible=showSea;rain.visible=true;lens.visible=showLens;
       }
     }
     renderer.render(scene,camera);
