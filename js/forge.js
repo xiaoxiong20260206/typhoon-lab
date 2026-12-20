@@ -1,6 +1,6 @@
-import {$} from './panels.js?v=28ff2b8d54f7';
-import {describe,beaufort} from './rules.js?v=28ff2b8d54f7';
-import {cleanCustomName,isCustomNameTaken,MAX_CUSTOM_NAME_LENGTH} from './naming.js?v=28ff2b8d54f7';
+import {$} from './panels.js?v=d6b15761c7dd';
+import {describe,beaufort} from './rules.js?v=d6b15761c7dd';
+import {cleanCustomName,isCustomNameTaken,MAX_CUSTOM_NAME_LENGTH} from './naming.js?v=d6b15761c7dd';
 
 export function bindForge({create,onOpen,onPick}){
   const dialog=$('forgeDialog'),form=$('forgeForm');

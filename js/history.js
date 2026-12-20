@@ -1,4 +1,4 @@
-import {cleanCustomName} from './naming.js?v=28ff2b8d54f7';
+import {cleanCustomName} from './naming.js?v=d6b15761c7dd';
 
 export const SESSION_KEY='typhoon-lab-session-v1';
 export const BACKUP_KEY=`${SESSION_KEY}-backup`;

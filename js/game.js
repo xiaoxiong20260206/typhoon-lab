@@ -1,8 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=28ff2b8d54f7';
-import {buildScene} from './impact.js?v=28ff2b8d54f7';
-import {PLACES} from './geo.js?v=28ff2b8d54f7';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=d6b15761c7dd';
+import {buildScene} from './impact.js?v=d6b15761c7dd';
+import {PLACES} from './geo.js?v=d6b15761c7dd';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=28ff2b8d54f7';
+import {distance,radiusAt,windRings} from './rules.js?v=d6b15761c7dd';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){

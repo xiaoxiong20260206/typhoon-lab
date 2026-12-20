@@ -1,5 +1,6 @@
-import {clamp} from './rules.js?v=28ff2b8d54f7';
-import {model} from './world.js?v=28ff2b8d54f7';
+import {clamp} from './rules.js?v=d6b15761c7dd';
+import {model} from './world.js?v=d6b15761c7dd';
+import {parkedVehicles,shopfronts,streetSurface} from './streets.js?v=d6b15761c7dd';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -285,6 +286,7 @@ export function buildScene(T,models){
   const roofs=[],trees=[],scraps=[];
   mesh(city,0x49545c,0,-1,-76,230,5,158);
   const inland=mesh(city,0x586b57,0,-1,83,230,5,160);
+  const wetStreet=streetSurface(T,city,mesh),vehicle=parkedVehicles(T),shopfront=shopfronts(T);
   function facade(floors,style){
     const key=floors+':'+style;
     if(materials.has(key))return materials.get(key);
@@ -292,22 +294,40 @@ export function buildScene(T,models){
     const lights=c.cloneNode(false),windows=lights.getContext('2d');
     windows.fillStyle='#000';windows.fillRect(0,0,c.width,c.height);
     const g=c.getContext('2d');
-    g.fillStyle=['#96978e','#666e75','#b4aa9b','#405363'][style];g.fillRect(0,0,c.width,c.height);
+    g.fillStyle=['#a7a498','#717d82','#ac8d77','#536774'][style];g.fillRect(0,0,c.width,c.height);
     for(let j=0;j<floors;j++){
       const y=64*j;
+      if(style===2){
+        for(let course=0;course<8;course++){
+          g.fillStyle='#443c3728';g.fillRect(0,y+course*8,256,1);
+          for(let col=-(course%2)*14;col<256;col+=28)g.fillRect(col,y+course*8,1,8);
+        }
+      }else if(style===0){
+        g.fillStyle='#50494026';g.fillRect(0,y+3,256,2);
+        g.fillStyle='#e2d8c258';g.fillRect(0,y+5,256,1);
+      }
       for(let i=0;i<5;i++){
         const x=51*i+5,w=style===3?46:39;
         g.fillStyle='#15202a';g.fillRect(x,y+7,w,44);
         const glass=g.createLinearGradient(x,y,x+4,y+43);
         const lit=rand()<.13;
         if(lit||(j*17+i*11+style)%7===0){
-          windows.fillStyle=lit?'#ffe1ab':'#9eb7cc';
+          windows.fillStyle=lit?['#cca578','#dab783','#9a8065'][(i+j*2)%3]:'#567287';
           windows.fillRect(x+2,y+10,w-4,38);
         }
         glass.addColorStop(0,lit?'#ad7044':'#142537');
         glass.addColorStop(1,lit?'#ffdf9f':rand()<.4?'#7593a3':'#40556a');
         g.fillStyle=glass;g.fillRect(x+2,y+10,w-4,38);
         g.fillStyle='#192637';g.fillRect(x+w/2,y+8,2,43);g.fillRect(x,y+19,w,2);
+        if(style!==3){
+          g.fillStyle=style===2?'#c5aa9366':'#d8dcd375';g.fillRect(x-2,y+51,w+4,3);
+          if((i*3+j)%7===style&&j<floors-1){
+            g.fillStyle='#566067';g.fillRect(x+w-13,y+43,14,12);
+            g.fillStyle='#9ba1a0';g.fillRect(x+w-12,y+43,11,8);
+            g.fillStyle='#555e62';
+            for(let slat=0;slat<3;slat++)g.fillRect(x+w-11,y+45+slat*2,8,1);
+          }
+        }
         if(rand()<.3){g.fillStyle='#aeafa9aa';g.fillRect(x+2,y+10,w-4,rand()*29);}
       }
       g.fillStyle='#d8d5c9';g.fillRect(0,y+52,256,2);
@@ -362,7 +382,7 @@ export function buildScene(T,models){
     if(!i)continue;
     const x=i*10,z=-5-11*j,floors=2+Math.floor(rand()*(3+j*2)),h=floors*2.4;
     const w=5.5+rand()*2.9;
-    mesh(city,0x787f84,x,1.58,z,9.1,.16,9);
+    mesh(city,0x787f84,x,1.52,z,9.1,.12,9);
     const base=mesh(city,0x364552,x,1.5+h/2,z,w,h,7);
     const style=Math.floor(rand()*4);
     base.material=facade(floors,style);
@@ -394,6 +414,12 @@ export function buildScene(T,models){
       canopy=new T.Group();city.add(canopy);
       canopy.position.set(x-Math.sign(x)*w/2,3.65,z-1.8);
       const side=-Math.sign(x);
+      shopfront(base,style+j+Math.abs(i),floors,side,false);
+      if(j<2)shopfront(base,style+j+Math.abs(i)+1,floors,side,true);
+      if(style===2||style===0){
+        mesh(base,0x646761,side*.506,0,-.37,.012,1,.014);
+        mesh(base,0x82847b,side*.512,-.33,-.37,.022,.018,.022);
+      }
       for(let floor=1;floor<Math.min(floors,5);floor++){
         if((j+floor+style)%3===0)continue;
         const ledge=mesh(base,0x878c8c,side*.54,floor/floors-.5,0,.086,.05/floors,.64);
@@ -415,9 +441,7 @@ export function buildScene(T,models){
     base.userData.zone=zoneAt(x,(-z-5)/11);
   }
   const cars=[];
-  const tire=new T.CylinderGeometry(1,1,1,12);
   for(const side of [-1,1]){
-    mesh(city,0xc1c4bd,side*3.5,1.52,-42,.09,.03,85);
     for(let j=0;j<8;j++){
       const z=-j*11;
       const pole=new T.Group();city.add(pole);pole.position.set(side*4,1.5,z);
@@ -426,25 +450,13 @@ export function buildScene(T,models){
       mesh(pole,0x38484d,0,.38,0,.22,.76,.22);
       mesh(pole,0x326887,0,3.7,.09,.68,.58,.04);
       mesh(pole,0xe0e3de,0,3.7,.12,.42,.08,.02);
-      const car=mesh(city,[0x83372a,0x263748,0xbfbcb5][j%3],side*2.6,1.91,z-4,1.45,.75,3.4);
-      cars.push({car,start:car.position.clone(),side,j,pole,limit:33+(j*7+side*3+13)%17});
-      mesh(car,0x1b3141,0,.74,0,.9,.65,.6);
-      mesh(car,0x879498,0,1.06,0,.84,.075,.48);
-      mesh(car,0x101a21,0,.22,.507,.39,.27,.025);
-      mesh(car,0xced4cf,0,-.05,.519,.22,.11,.02);
-      mesh(car,0x283339,0,-.27,.49,.96,.16,.08);
-      mesh(car,0x365365,0,.77,.276,.86,.58,.035).rotation.x=-.21;
-      for(const edge of [-1,1]){
-        mesh(car,0x556066,edge*.46,.77,0,.04,.61,.04);
-        mesh(car,0x263540,edge*.54,.66,.24,.16,.14,.047);
-        mesh(car,0x56636a,edge*.43,.77,.275,.046,.61,.04).rotation.x=-.21;
-        for(const axle of [-1,1])mesh(car,0x171b1e,edge*.46,-.1,axle*.31,.19,.22,.086,tire).rotation.z=Math.PI/2;
-        mesh(car,0xffdfaf,edge*.32,.12,.505,.2,.19,.02);
-        mesh(car,0x911e18,edge*.32,.12,-.505,.2,.19,.02);
-      }
+      const car=vehicle(j+(side>0?2:0));
+      city.add(car);
+      car.position.set(side*(2.57+j%3*.13),1.507,z-(side>0?7.4:4.8)-(j%3)*.26);
+      const parkedAngle=(side<0?Math.PI:0)+.026*Math.sin(j*1.8+side);
+      cars.push({car,start:car.position.clone(),parkedAngle,side,j,pole,limit:33+(j*7+side*3+13)%17});
     }
   }
-  for(let i=0;i<11;i++)mesh(city,0xc2c6bd,i*.58-2.9,1.53,-1,.33,.04,1.5);
   const trunk=new T.CylinderGeometry(.105,.18,1,8);
   for(let i=0;i<62;i++){
     const pivot=new T.Group(),top=new T.Group();city.add(pivot);pivot.add(top);
@@ -475,7 +487,6 @@ export function buildScene(T,models){
     }
     trees.push({pivot,top,root,split,sprays,x,z,snap:i%3===1,limit:19+rand()*34});
   }
-  for(let j=0;j<25;j++)mesh(city,0xf6cc84,0,1.52,-j*3,.15,.03,1.6);
   for(let i=0;i<115;i++){
     scraps.push(mesh(scene,i%4?0x556238:i%8?0xb97754:0x94a29f,0,0,0,.4+rand(),.08,.4));
   }
@@ -496,29 +507,31 @@ export function buildScene(T,models){
       void main(){
         vec2 p=world.xz;
         float dist=length(cameraPosition-world);
-        float pool=sin(p.x*2.2+sin(p.y))+sin(p.y*1.6+.6*cos(p.x*3.));
+        float pool=sin(p.x*1.3+sin(p.y*.61))+sin(p.y*.83+p.x*.8+.6*cos(p.x*2.));
         float gutter=smoothstep(1.4,3.6,abs(p.x))*(1.-smoothstep(4.,4.6,abs(p.x)));
         float coverage=smoothstep(-.4,.5,pool+gutter+min(depth*25.,3.8)-1.2);
+        float curb=smoothstep(3.91,4.17,abs(p.x));
+        coverage*=mix(1.,smoothstep(.11,.26,depth),curb);
         vec2 cell=p*3.2;
         float seed=fract(sin(dot(floor(cell),vec2(41.5,73.3)))*4375.);
         vec2 center=.24+.52*fract(seed*vec2(19.3,47.7));
         float age=fract(time*(1.4+seed)+seed*11.);
         float radius=age*(.16+.08*seed);
         float ring=(1.-smoothstep(.005,.041,abs(length(fract(cell)-center)-radius)))*(1.-age)*rainfall;
-        float flow=sin(19.*p.x+2.*sin(p.y*3.-time*3.)+time*windAxis.x*5.)*
-                   sin(9.*p.y-time*3.+sin(6.*p.x));
+        float flow=.66*sin(13.*p.x+1.4*sin(p.y*4.7-time*2.)+time*windAxis.x*4.)*
+                   sin(8.*p.y-time*2.+sin(4.2*p.x))+.34*sin(23.*p.x+16.*p.y-time*2.3);
         float sheen=pow(1.-normalize(cameraPosition-world).y,3.);
         vec3 color=mix(vec3(.09,.16,.18),vec3(.55,.65,.69),clamp(.16+sheen+.09*flow,0.,1.));
-        color+=vec3(.32*ring+.04*flow)*(1.-smoothstep(7.,26.,dist));
+        color+=vec3(.21*ring+.022*flow)*(1.-smoothstep(7.,26.,dist));
         color*=.28+.72*daylight;
         if(reflected>.5){
           vec4 hit=mirrorVP*vec4(world,1.);
           vec2 uv=hit.xy/max(.001,hit.w)*.5+.5;
-          uv+=vec2(flow*.005,flow*.014+ring*.028)*(.25+.75*rainfall);
+          uv+=vec2(flow*.002,flow*.006+ring*.016)*(.25+.75*rainfall);
           vec3 imageColor=texture2D(reflectionMap,clamp(uv,.002,.998)).rgb;
           color=mix(color,imageColor,.48+.33*sheen);
         }
-        gl_FragColor=vec4(color,coverage*min(.91,.49+depth*1.8));
+        gl_FragColor=vec4(color,coverage*min(.89,.27+sheen*.32+depth*1.45));
       }`
   }));
   city.add(flood);flood.rotation.x=-Math.PI/2;flood.position.z=-71;
@@ -534,14 +547,14 @@ export function buildScene(T,models){
   }
   const orb=new T.SphereGeometry(1,28,16);
   for(const side of [-1,1]){
-    beam(sh,steel,[-11+side*5,1,-7],[-11+side*.55,26,-7],.85);
+    beam(sh,steel,[-14+side*4,1,-5],[-14+side*.55,26,-5],.85);
     beam(tokyo,red,[14+side*4,1,-8],[14,29,-8],.65);
   }
   for(const [y,r] of [[10,3.7],[24,2.55],[30,.95]]){
-    mesh(sh,0xb94c70,-11,y,-7,r,r,r,orb);
-    mesh(sh,steel,-11,y,-7,r*1.04,.38,r*1.04,orb);
+    mesh(sh,0xb94c70,-14,y,-5,r,r,r,orb);
+    mesh(sh,steel,-14,y,-5,r*1.04,.38,r*1.04,orb);
   }
-  mesh(sh,steel,-11,19,-7,.55,38,.55);
+  mesh(sh,steel,-14,19,-5,.55,38,.55);
   mesh(sh,0x576974,0,.7,112,200,1.7,23);
   for(let i=-10;i<=10;i++){
     const block=mesh(sh,steel,i*7,4,104,6.9,6,6);
@@ -550,12 +563,12 @@ export function buildScene(T,models){
   }
   for(let i=0;i<20;i++){
     const w=7-i*.15;
-    const tier=mesh(sh,steel,1,2+i*2,-19,w,2.02,w);
+    const tier=mesh(sh,steel,10,2+i*2,-12,w,2.02,w);
     tier.rotation.y=i*.069;tier.material=facade(2,3);
   }
   for(let i=0;i<10;i++){
     const w=6-i*.4;
-    mesh(sh,steel,12,2+i*3,-12,w,3,w).material=facade(2,1);
+    mesh(sh,steel,-11,2+i*3,-17,w,3,w).material=facade(2,1);
   }
   for(let i=0;i<9;i++){
     const y=2+i*3,w=(29-y)/7;
@@ -638,13 +651,13 @@ export function buildScene(T,models){
     const heading=v.cross?.dir||0,cross=Math.min(.75,(v.cross?.wind||0)*.012*(1+.45*v.overlap));
     water.interference.value.set(Math.cos(heading),-Math.sin(heading),cross);
     const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir,cross,heading);
-    for(const {car,start,side,j} of cars){
+    for(const {car,start,parkedAngle,side,j} of cars){
       const float=m.follow?0:clamp((v.pond-95-j*6)/160,0,1);
       car.position.copy(start);
       car.position.y+=float*(.57+.05*Math.sin(t+j));
       car.position.x+=float*dx*1.3;
       car.position.z+=float*dz*3;
-      car.rotation.y=float*side*.43;
+      car.rotation.set(float*.055*Math.sin(t+j),parkedAngle+float*side*.43,float*.045*Math.cos(t+j));
     }
     const port=surface(8,17),starboard=surface(10,17);
     const bow=surface(9,15),stern=surface(9,19);
@@ -770,6 +783,7 @@ export function buildScene(T,models){
     const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
     water.day.value=day+.22*(1-day)*v.overlap;
     const wet=clamp(v.rain/24,0,1);
+    wetStreet(wet);vehicle.setWet(wet);
     const cloud=clamp(.45*stress+v.rain/40,0,1);
     lamps.emissiveIntensity=2*(1-day)+cloud;
     zones.forEach((zone,i)=>{
