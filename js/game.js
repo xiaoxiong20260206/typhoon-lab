@@ -1,8 +1,8 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=91fa859d97fa';
-import {buildScene} from './impact.js?v=91fa859d97fa';
-import {PLACES} from './geo.js?v=91fa859d97fa';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=1b46f0d31004';
+import {buildScene} from './impact.js?v=1b46f0d31004';
+import {PLACES} from './geo.js?v=1b46f0d31004';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=91fa859d97fa';
+import {distance,radiusAt,windRings} from './rules.js?v=1b46f0d31004';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -529,8 +529,10 @@ export class StormGame{
    else{
      const last=this.still;
      if(last&&last.data===this.data&&last.hour===this.hour&&last.cam===this.cam&&
-        last.angle===this.angle&&last.zoom===this.zoom&&last.reduced===reduced)return;
-     this.still={data:this.data,hour:this.hour,cam:this.cam,angle:this.angle,zoom:this.zoom,reduced};
+        last.angle===this.angle&&last.zoom===this.zoom&&last.reduced===reduced&&
+        last.cityMesh===this.map.models.city&&last.quality===this.theater.quality)return;
+     this.still={data:this.data,hour:this.hour,cam:this.cam,angle:this.angle,zoom:this.zoom,reduced,
+       cityMesh:this.map.models.city,quality:this.theater.quality};
    }
    const i=Math.floor(this.hour),a=this.data[i],b=this.data[Math.min(i+1,this.end)],f=this.hour-i;
    if(!this.follow&&this.radarHour!==i){
@@ -602,5 +604,5 @@ export class StormGame{
    if(finishing&&this.hour===this.end&&!this.follow&&!$('stationDialog').open)this.compare();
    this.notify();
  }
- get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,pond:this.pond,region:this.region,city:this.city};}
+ get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,pond:this.pond,region:this.region,city:this.city,cityGeometry:this.cityGeometry};}
 }

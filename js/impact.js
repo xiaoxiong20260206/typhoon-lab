@@ -1,6 +1,7 @@
-import {clamp} from './rules.js?v=91fa859d97fa';
-import {model} from './world.js?v=91fa859d97fa';
-import {parkedVehicles,shopfronts,streetSurface} from './streets.js?v=91fa859d97fa';
+import {clamp} from './rules.js?v=1b46f0d31004';
+import {model} from './world.js?v=1b46f0d31004';
+import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=1b46f0d31004';
+import {cityDetail} from './city-detail.js?v=1b46f0d31004';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -315,7 +316,8 @@ export function buildScene(T,models){
   const roofs=[],trees=[],scraps=[];
   mesh(city,0x49545c,0,-1,-76,230,5,158);
   const inland=mesh(city,0x586b57,0,-1,83,230,5,160);
-  const wetStreet=streetSurface(T,city,mesh),vehicle=parkedVehicles(T),shopfront=shopfronts(T);
+  const environment=streetEnvironment(T),wetStreet=streetSurface(T,city,mesh);
+  const vehicle=parkedVehicles(T,environment),shopfront=shopfronts(T);
   function facade(floors,style){
     const key=floors+':'+style;
     if(materials.has(key))return materials.get(key);
@@ -508,30 +510,32 @@ export function buildScene(T,models){
       pool.rotation.x=-Math.PI/2;pool.position.set(side*2.75,1.511,z);
       pool.renderOrder=-1;city.add(pool);
       halo.position.set(-side*.47,4.93,.025);halo.scale.set(1.5,1.3,1);pole.add(halo);
-      const car=vehicle(j+(side>0?2:0));
+      const variant=j+(side>0?2:0),car=new T.Group(),simple=vehicle(variant);
+      car.add(simple);
       city.add(car);
       car.position.set(side*(2.57+j%3*.13),1.507,z-(side>0?7.4:4.8)-(j%3)*.26);
       const parkedAngle=(side<0?Math.PI:0)+.026*Math.sin(j*1.8+side);
-      cars.push({car,start:car.position.clone(),parkedAngle,side,j,pole,limit:33+(j*7+side*3+13)%17});
+      cars.push({car,simple,variant,start:car.position.clone(),parkedAngle,side,j,pole,limit:33+(j*7+side*3+13)%17});
     }
   }
-  const trunk=new T.CylinderGeometry(.105,.18,1,8);
+  const trunk=new T.CylinderGeometry(.105,.18,1,12),bark=barkMaterial(T);
   for(let i=0;i<62;i++){
     const pivot=new T.Group(),top=new T.Group();city.add(pivot);pivot.add(top);
     const x=i<32?(i%2?4.65:-4.65):i*4-182,z=i<32?-Math.floor(i/2)*4:1;
     pivot.position.set(x,1.5,z);
     top.position.y=1.65;
-    mesh(pivot,0x604736,0,.825,0,1,1.65,1,trunk);
-    mesh(top,0x543d2e,0,1.22,0,.81,2.44,.81,trunk);
+    mesh(pivot,0x604736,0,.825,0,1,1.65,1,trunk).material=bark;
+    mesh(top,0x543d2e,0,1.22,0,.81,2.44,.81,trunk).material=bark;
     const sprays=[];
     for(let n=0;n<6;n++){
       const a=n*2.4+i,r=1.13-.1*n;
       const branch=new T.Mesh(i<18?spray:flatSpray,crown);
-      branch.position.set(Math.cos(a)*r,2.05+n*.33,Math.sin(a)*r);
+      branch.position.set(Math.cos(a)*r*(.89+.16*Math.sin(i*6.2+n)),2.05+n*.33+.23*Math.cos(i*2.6),Math.sin(a)*r);
       branch.rotation.set(.38*Math.sin(n),a,.45*Math.cos(n));branch.castShadow=true;
       top.add(branch);sprays.push(branch);
       if(n<4){
         const limb=mesh(top,0x58432e,0,0,0,.43,1,.43,trunk);
+        limb.material=bark;
         limb.position.copy(branch.position);limb.position.y-=.8;
         limb.scale.y=limb.position.length();
         limb.quaternion.setFromUnitVectors(axis.set(0,1,0),limb.position.clone().normalize());
@@ -727,6 +731,42 @@ export function buildScene(T,models){
     for(const y of [6.95,7.32])mesh(tokyo,steel,0,y,z,84,.075,.08);
     for(let x=-42;x<=42;x+=3)mesh(tokyo,steel,x,6.91,z,.09,.88,.09);
   }
+  const reservedRoof=(x,z,shanghai,tokyo)=>shanghai&&Math.abs(x)<=10&&z>=-16||tokyo&&x===10&&z===-5;
+  const roofHeightScale=(shanghai,tokyo)=>tokyo?.62:shanghai?1.13:1;
+  let detail,detailChecked=false,balconies,balconyRegion,balconyPlacements,detailSet;
+  function installDetail(){
+    detailChecked=true;
+    detail=cityDetail(T,models.city,environment);
+    if(!detail)return;
+    for(const item of cars){
+      if(item.j>=3)continue;
+      item.fine=detail.car(item.variant);
+      item.car.add(item.fine);
+    }
+    const sidewalk=[],planters=[];
+    for(const side of [-1,1]){
+      const stagger=side>0?1.1:0;
+      for(const z of [-2.1,-18.7,-31.9])sidewalk.push([side*5.56,1.632,z-stagger,-side*Math.PI/2]);
+      for(const z of [-5.7,-10.4,-22.9,-37.7])planters.push([side*6.55,1.632,z+stagger,side*Math.PI/2]);
+    }
+    balconyPlacements=(shanghai,tokyo)=>{
+      const fronts=[];
+      const heightScale=roofHeightScale(shanghai,tokyo);
+      for(const {x,z,w,h,depth} of roofs){
+        if(Math.abs(x)>20||z<-27||reservedRoof(x,z,shanghai,tokyo))continue;
+        const side=Math.sign(x);
+        for(let level=1;level<=Math.min(3,Math.floor(h/2.4)-1);level++){
+          if((Math.abs(x)/10+level)%4===0)continue;
+          fronts.push([x-side*w*.25,1.64+2.4*level*heightScale,z+depth*.5,0]);
+          if(z===-5)fronts.push([x+side*w*.21,1.64+2.4*level*heightScale,z+depth*.5,0]);
+        }
+      }
+      return fronts;
+    };
+    balconies=detail.props('balcony',balconyPlacements(false,false));
+    city.add(detail.props('sidewalk',sidewalk),detail.props('planter',planters),balconies);
+    detailSet={sidewalk:sidewalk.length,planters:planters.length,balconies:0};
+  }
   return (renderer,m,v,reduced)=>{
     const t=reduced?0:m.motionTime;
     const gust=reduced?0:Math.max(0,.58*Math.sin(t*1.67)+.32*Math.sin(t*2.93)+.24*Math.sin(t*.71));
@@ -734,6 +774,19 @@ export function buildScene(T,models){
     water.gust.value=stress*(.35+.65*gust);
     const dx=Math.cos(v.dir),dz=Math.sin(v.dir),waves=clamp(v.swell/46,0,1);
     const land=m.city,seaOnly=!land;
+    if(land&&models.city&&!detailChecked)installDetail();
+    const fineView=m.cam===1||m.cam===6;
+    const lowDetail=m.theater.quality==='low';
+    if(balconies){
+      balconies.visible=fineView&&!lowDetail;
+      if(balconyRegion!==m.region){
+        balconyRegion=m.region;
+        const placements=balconyPlacements(m.region==='上海 · 黄浦江',m.region==='东京湾');
+        balconies.userData.place(placements);
+        detailSet.balconies=placements.length;
+      }
+    }
+    let fineCars=0;
     sh.visible=m.region==='上海 · 黄浦江';tokyo.visible=m.region==='东京湾';
     water.bridge.value=tokyo.visible?1:0;
     city.visible=land;inland.visible=!m.coast;
@@ -758,7 +811,12 @@ export function buildScene(T,models){
     const heading=v.cross?.dir||0,cross=Math.min(.75,(v.cross?.wind||0)*.012*(1+.45*v.overlap));
     water.interference.value.set(Math.cos(heading),-Math.sin(heading),cross);
     const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir,cross,heading);
-    for(const {car,start,parkedAngle,side,j} of cars){
+    for(const {car,simple,fine,start,parkedAngle,side,j} of cars){
+      if(fine){
+        fine.visible=land&&fineView&&j<(lowDetail?1:3);
+        simple.visible=!fine.visible;
+        fineCars+=+fine.visible;
+      }
       const float=m.follow?0:clamp((v.pond-95-j*6)/160,0,1);
       car.position.copy(start);
       car.position.y+=float*(.57+.05*Math.sin(t+j));
@@ -832,11 +890,11 @@ export function buildScene(T,models){
     }
     for(const {roof,base,panel,panes,canopy,x,h,z,limit,damage,w,depth} of roofs){
       const {start=Infinity,direction=v.dir}=damage.get(v.area)||{};
-      const reserved=sh.visible&&Math.abs(x)<=10&&z>=-16||tokyo.visible&&x===10&&z===-5;
+      const reserved=reservedRoof(x,z,sh.visible,tokyo.visible);
       base.visible=roof.visible=panel.visible=!reserved;
       if(canopy)canopy.visible=!reserved;
       if(reserved)continue;
-      const height=h*(tokyo.visible?.62:sh.visible?1.13:1);
+      const height=h*roofHeightScale(sh.visible,tokyo.visible);
       base.scale.y=height;
       base.position.y=1.5+height*.5;
       roof.position.y=1.6+height;
@@ -891,7 +949,7 @@ export function buildScene(T,models){
     water.day.value=day+.22*(1-day)*v.overlap;
     const wet=clamp(v.rain/24,0,1);
     const cloud=clamp(.45*stress+v.rain/40,0,1);
-    wetStreet(wet);vehicle.setWet(wet,day,cloud);
+    wetStreet(wet);vehicle.setWet(wet,day,cloud);detail?.setWet(wet,day,cloud);
     lamps.emissiveIntensity=2*(1-day)+cloud;
     zones.forEach((zone,i)=>{
       zone.power=districtPower(m.follow?v.peak:v.gridStress,v.pond,zone.bend,i);
@@ -1053,6 +1111,8 @@ export function buildScene(T,models){
       return {kind,distance,pan:p.x/Math.max(1,distance)};
     });
     renderer.shadowMap.enabled=shadow;
+    m.cityGeometry={fineCars,sidewalk:land?detailSet?.sidewalk||0:0,planters:land?detailSet?.planters||0:0,
+      balconies:land&&balconies?.visible?detailSet.balconies:0};
     return {trees:land?fallen:0,roofs:land?broken:0,windows:land?windowsBroken:0,snapped:land?snapped:0};
   };
 }

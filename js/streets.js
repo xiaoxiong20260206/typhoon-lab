@@ -171,7 +171,7 @@ function merge(T,pieces){
   return geometry;
 }
 
-function streetEnvironment(T){
+export function streetEnvironment(T){
   const image=canvas(256,128),brush=image.getContext('2d');
   const sky=brush.createLinearGradient(0,0,0,128);
   for(const [offset,color] of [[0,'#566b82'],[.28,'#8c9dac'],[.43,'#d7e0e5'],[.53,'#66717b'],[.59,'#41494e'],[1,'#232b2e']])
@@ -189,12 +189,31 @@ function streetEnvironment(T){
   return map;
 }
 
-export function parkedVehicles(T){
+export function barkMaterial(T){
+  const image=canvas(128,256),brush=image.getContext('2d'),grain=randomSequence(6217);
+  const pixels=brush.createImageData(image.width,image.height);
+  for(let row=0;row<image.height;row++)for(let col=0;col<image.width;col++){
+    const x=col/image.width*Math.PI*2,y=row/image.height;
+    const grooves=Math.sin(x*19+Math.sin(y*17+x*3)*.7)+.45*Math.cos(x*39+y*6);
+    const shade=73+17*grooves+8*Math.sin(x*3-y*5)+(grain()-.5)*24;
+    const index=(row*image.width+col)*4;
+    pixels.data[index]=shade*1.13;
+    pixels.data[index+1]=shade*.93;
+    pixels.data[index+2]=shade*.72;
+    pixels.data[index+3]=255;
+  }
+  brush.putImageData(pixels,0,0);
+  const bark=texture(T,image);
+  bark.wrapT=bark.wrapS=T.RepeatWrapping;
+  return new T.MeshStandardMaterial({map:bark,bumpMap:bark,bumpScale:.032,roughness:.92});
+}
+
+export function parkedVehicles(T,environment){
   const tint=hex=>new T.Color(hex).convertSRGBToLinear();
   const cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(1,1,1,18),rim=new T.CylinderGeometry(1,1,1,10);
   const paint=new T.MeshPhysicalMaterial({
     vertexColors:true,roughness:.37,metalness:.24,clearcoat:.68,clearcoatRoughness:.25,
-    envMap:streetEnvironment(T),envMapIntensity:.56
+    envMap:environment,envMapIntensity:.56
   });
   const trim=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.12});
   const lamp=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,emissive:0xf7d7b0,emissiveIntensity:.13});
