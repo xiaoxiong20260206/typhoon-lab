@@ -124,7 +124,7 @@ function hull(T,sections,ring,color,glass){
     const rear=shape[index],front=shape[index+1];
     for(let edge=0;edge<length;edge++){
       const next=(edge+1)%length;
-      const windshield=shape.length===4&&(index===0||index===2)&&edge>=3&&edge<=7;
+      const windshield=shape.length===4&&(index===0||index===2)&&edge>=4&&edge<=6;
       const tint=glass&&(windshield||[2,3,7,8].includes(edge))?glass:color.clone().multiplyScalar(edge===0?.48:edge===4?.97:.85+.04*(edge%4));
       triangle(rear[edge],rear[next],front[next],tint,!glass&&edge!==0);
       triangle(rear[edge],front[next],front[edge],tint,!glass&&edge!==0);
@@ -171,14 +171,35 @@ function merge(T,pieces){
   return geometry;
 }
 
+function streetEnvironment(T){
+  const image=canvas(256,128),brush=image.getContext('2d');
+  const sky=brush.createLinearGradient(0,0,0,128);
+  for(const [offset,color] of [[0,'#566b82'],[.28,'#8c9dac'],[.43,'#d7e0e5'],[.53,'#66717b'],[.59,'#41494e'],[1,'#232b2e']])
+    sky.addColorStop(offset,color);
+  brush.fillStyle=sky;brush.fillRect(0,0,256,128);
+  const skyline=randomSequence(7281);
+  for(let x=0;x<256;){
+    const width=4+Math.floor(skyline()*12),height=3+skyline()*23;
+    brush.fillStyle=['#4b5460','#5a636b','#687379','#465361'][Math.floor(skyline()*4)];
+    brush.fillRect(x,65-height,width-1,height);
+    x+=width;
+  }
+  const map=texture(T,image);
+  map.mapping=T.EquirectangularReflectionMapping;
+  return map;
+}
+
 export function parkedVehicles(T){
   const tint=hex=>new T.Color(hex).convertSRGBToLinear();
   const cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(1,1,1,18),rim=new T.CylinderGeometry(1,1,1,10);
-  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.18});
+  const paint=new T.MeshPhysicalMaterial({
+    vertexColors:true,roughness:.37,metalness:.24,clearcoat:.68,clearcoatRoughness:.25,
+    envMap:streetEnvironment(T),envMapIntensity:.56
+  });
   const trim=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.12});
   const lamp=new T.MeshStandardMaterial({vertexColors:true,roughness:.28,emissive:0xf7d7b0,emissiveIntensity:.13});
   const ring=[[-.78,0],[.78,0],[.96,.24],[1,.67],[.81,.94],[.63,1],[-.63,1],[-.81,.94],[-1,.67],[-.96,.24]];
-  const cabinRing=[[-1,0],[1,0],[1,.1],[.82,.94],[.69,1],[.5,1],[-.5,1],[-.69,1],[-.82,.94],[-1,.1]];
+  const cabinRing=[[-1,0],[1,0],[1,.1],[.82,.91],[.71,1],[.5,1],[-.5,1],[-.71,1],[-.82,.91],[-1,.1]];
   const models=[
     [0x7e392d,1,.98,.72,.5],[0x364b60,1.04,1.02,.79,.66],[0xc4c2b8,.95,.92,.69,.47],
     [0x5e6569,1.02,1.05,.77,.6],[0x565052,.99,1.01,.71,.53],[0xc7be9d,.96,.94,.71,.55]
@@ -234,7 +255,12 @@ export function parkedVehicles(T){
     });
     return group;
   }
-  vehicle.setWet=wet=>{paint.roughness=.31-.14*wet;};
+  vehicle.setWet=(wet,day,cloud)=>{
+    paint.roughness=.37-.09*wet;
+    paint.clearcoat=.55+.36*wet;
+    paint.clearcoatRoughness=.24-.11*wet;
+    paint.envMapIntensity=(.16+.44*day)*(1-.3*cloud);
+  };
   return vehicle;
 }
 

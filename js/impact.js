@@ -1,6 +1,6 @@
-import {clamp} from './rules.js?v=d6b15761c7dd';
-import {model} from './world.js?v=d6b15761c7dd';
-import {parkedVehicles,shopfronts,streetSurface} from './streets.js?v=d6b15761c7dd';
+import {clamp} from './rules.js?v=91fa859d97fa';
+import {model} from './world.js?v=91fa859d97fa';
+import {parkedVehicles,shopfronts,streetSurface} from './streets.js?v=91fa859d97fa';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -141,13 +141,15 @@ export function buildScene(T,models){
     puff.scale.set(95+i%7*12,21+i%9*4,1);
     scud.add(puff);
   }
-  const sky={layers:{value:12},time:{value:0},eye:{value:0},cover:{value:0},day:{value:1},flash:{value:0}};
+  const sky={layers:{value:12},time:{value:0},eye:{value:0},cover:{value:0},day:{value:1},flash:{value:0},
+    citySky:{value:0},axis:water.axis};
   const dome=new T.Mesh(new T.SphereGeometry(540,36,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:sky,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 ray;
-    uniform float time,eye,cover,day,flash,layers;
+    uniform float time,eye,cover,day,flash,layers,citySky;
+    uniform vec2 axis;
     float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     float noiseField(vec2 p){
       vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
@@ -185,6 +187,15 @@ export function buildScene(T,models){
       float shelf=smoothstep(.24,.8,f+.15*noiseField(p*7.+time*.07));
       vec3 squall=mix(vec3(.095,.15,.21),vec3(.56,.64,.68),shelf);
       squall+=vec3(.19,.18,.15)*pow(max(0.,1.-abs(r.y)),6.);
+      if(citySky>.5&&cover>.05){
+        vec2 deck=r.xz/(.19+max(0.,r.y))-axis*time*.035;
+        vec2 stretch=vec2(dot(deck,axis)*.66,dot(deck,vec2(-axis.y,axis.x))*1.8);
+        float bank=noiseField(stretch*1.6)+.38*noiseField(stretch*4.3+8.)+.15*noiseField(stretch*11.);
+        float underside=smoothstep(.33,.85,bank);
+        float horizon=exp(-max(0.,r.y)*9.);
+        squall=mix(vec3(.12,.17,.22),vec3(.46,.51,.56),underside);
+        squall=mix(squall,vec3(.57,.62,.66),.68*horizon);
+      }
       c=mix(c,squall,cover*.86*(1.-eye));
       c*=mix(vec3(.1,.16,.26),vec3(1.),day);
       gl_FragColor=vec4(c+flash*vec3(.55,.68,.88)*f,1.);
@@ -278,11 +289,29 @@ export function buildScene(T,models){
   for(let n=0;n<2600;n++){
     const a=rand()*6.28,r=rand()**.58*(93+13*Math.sin(5*a)+12*Math.cos(9*a));
     brush.fillStyle=['#253829','#475639','#70834b','#254431'][n%4];
-    brush.beginPath();brush.ellipse(128+r*Math.cos(a),128+r*Math.sin(a),7,3,a+rand(),0,6.29);brush.fill();
+    const tilt=rand(),size=3+tilt*4;
+    brush.beginPath();brush.ellipse(128+r*Math.cos(a),128+r*Math.sin(a),size,1.1+tilt*1.8,a+tilt,0,6.29);brush.fill();
   }
-  const leaves=new T.CanvasTexture(foliage);leaves.encoding=T.sRGBEncoding;
-  const crown=new T.MeshLambertMaterial({map:leaves,alphaTest:.55,side:T.DoubleSide});
-  const spray=new T.PlaneGeometry(3.6,4);
+  const leaves=new T.CanvasTexture(foliage);leaves.encoding=T.sRGBEncoding;leaves.anisotropy=4;
+  const crown=new T.MeshStandardMaterial({map:leaves,alphaTest:.48,side:T.DoubleSide,roughness:.76});
+  const flatSpray=new T.PlaneGeometry(3.6,4);
+  const spray=new T.BufferGeometry(),leafPositions=[],leafUVs=[];
+  for(let layer=0;layer<3;layer++){
+    const grid=new T.PlaneGeometry(3.4-layer*.24,3.85-layer*.28,3,3);
+    const section=grid.toNonIndexed();
+    grid.dispose();
+    const positions=section.attributes.position;
+    for(let index=0;index<positions.count;index++){
+      const across=positions.getX(index),height=positions.getY(index);
+      positions.setZ(index,.25-.13*across*across-.055*height*height);
+    }
+    section.rotateX((layer-1)*.42);section.rotateY(layer*Math.PI/3);
+    section.translate(0,(layer-1)*.24,0);
+    leafPositions.push(...positions.array);leafUVs.push(...section.attributes.uv.array);
+    section.dispose();
+  }
+  spray.setAttribute('position',new T.Float32BufferAttribute(leafPositions,3));
+  spray.setAttribute('uv',new T.Float32BufferAttribute(leafUVs,2));spray.computeVertexNormals();
   const roofs=[],trees=[],scraps=[];
   mesh(city,0x49545c,0,-1,-76,230,5,158);
   const inland=mesh(city,0x586b57,0,-1,83,230,5,160);
@@ -292,6 +321,8 @@ export function buildScene(T,models){
     if(materials.has(key))return materials.get(key);
     const c=document.createElement('canvas');c.width=256;c.height=floors*64;
     const lights=c.cloneNode(false),windows=lights.getContext('2d');
+    const relief=c.cloneNode(false),heights=relief.getContext('2d');
+    heights.fillStyle='#747474';heights.fillRect(0,0,c.width,c.height);
     windows.fillStyle='#000';windows.fillRect(0,0,c.width,c.height);
     const g=c.getContext('2d');
     g.fillStyle=['#a7a498','#717d82','#ac8d77','#536774'][style];g.fillRect(0,0,c.width,c.height);
@@ -308,6 +339,9 @@ export function buildScene(T,models){
       }
       for(let i=0;i<5;i++){
         const x=51*i+5,w=style===3?46:39;
+        heights.fillStyle='#333';heights.fillRect(x,y+7,w,44);
+        heights.fillStyle='#aaa';heights.fillRect(x,y+7,w,2);heights.fillRect(x,y+7,2,44);
+        heights.fillStyle='#bcbcbc';heights.fillRect(x-1,y+51,w+2,3);
         g.fillStyle='#15202a';g.fillRect(x,y+7,w,44);
         const glass=g.createLinearGradient(x,y,x+4,y+43);
         const lit=rand()<.13;
@@ -332,6 +366,13 @@ export function buildScene(T,models){
       }
       g.fillStyle='#d8d5c9';g.fillRect(0,y+52,256,2);
       g.fillStyle='#121b2688';g.fillRect(0,y+54,256,5);
+      for(let col=0;col<5;col++){
+        const streakIndex=j*13+col*23+style*7;
+        const drain=51*col+9+streakIndex%29;
+        const streak=g.createLinearGradient(0,y+54,0,y+64);
+        streak.addColorStop(0,'#1d201e5c');streak.addColorStop(1,'#20262700');
+        g.fillStyle=streak;g.fillRect(drain,y+54,1+streakIndex%4,10);
+      }
     }
     const shade=g.createLinearGradient(0,0,0,c.height);
     shade.addColorStop(0,'#c3e5ff22');shade.addColorStop(.65,'#13283822');shade.addColorStop(1,'#07121f99');
@@ -352,7 +393,10 @@ export function buildScene(T,models){
       }
     }
     const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
-    const mat=new T.MeshStandardMaterial({map:tex,emissiveMap:new T.CanvasTexture(lights),roughness:.49,metalness:.14});
+    const bumpMap=new T.CanvasTexture(relief);bumpMap.anisotropy=4;
+    const mat=new T.MeshStandardMaterial({
+      map:tex,bumpMap,bumpScale:style===3?.015:.037,emissiveMap:new T.CanvasTexture(lights),roughness:.49,metalness:.14
+    });
     mat.userData.outage=24+(floors*7+style*13)%31;
     materials.set(key,mat);return mat;
   }
@@ -433,7 +477,16 @@ export function buildScene(T,models){
     }
     roofs.push({roof,base,panel,panes,canopy,x,h,z,depth,w,limit:23+rand()*33});
   }
-  const zones=Array.from({length:8},()=>({bend:0,bulb:new T.MeshStandardMaterial({color:0x646970,emissive:0xffdfac})}));
+  const glowImage=document.createElement('canvas');glowImage.width=glowImage.height=64;
+  const glowBrush=glowImage.getContext('2d'),falloff=glowBrush.createRadialGradient(32,32,0,32,32,32);
+  falloff.addColorStop(0,'#ffffff');falloff.addColorStop(.34,'#ffffff83');falloff.addColorStop(1,'#fff0');
+  glowBrush.fillStyle=falloff;glowBrush.fillRect(0,0,64,64);
+  const glowTexture=new T.CanvasTexture(glowImage),poolShape=new T.PlaneGeometry(7.4,8.1);
+  const zones=Array.from({length:8},()=>({
+    bend:0,bulb:new T.MeshStandardMaterial({color:0x646970,emissive:0xffdfac}),
+    pool:new T.MeshBasicMaterial({color:0xffc58d,map:glowTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),
+    halo:new T.SpriteMaterial({color:0xffe3b6,map:glowTexture,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+  }));
   const zoneAt=(side,row)=>(side>0?4:0)+Math.floor(row/2);
   for(const {base,x,z} of roofs){
     if(z<-38)base.traverse(part=>{part.castShadow=false;});
@@ -445,11 +498,16 @@ export function buildScene(T,models){
     for(let j=0;j<8;j++){
       const z=-j*11;
       const pole=new T.Group();city.add(pole);pole.position.set(side*4,1.5,z);
+      const zone=zones[zoneAt(side,j)];
       mesh(pole,0x303f45,0,2.5,0,.1,5,.1);
-      mesh(pole,0xcdd6ce,-side*.45,5,0,1,.12,.22).material=zones[zoneAt(side,j)].bulb;
+      mesh(pole,0xcdd6ce,-side*.45,5,0,1,.12,.22).material=zone.bulb;
       mesh(pole,0x38484d,0,.38,0,.22,.76,.22);
       mesh(pole,0x326887,0,3.7,.09,.68,.58,.04);
       mesh(pole,0xe0e3de,0,3.7,.12,.42,.08,.02);
+      const pool=new T.Mesh(poolShape,zone.pool),halo=new T.Sprite(zone.halo);
+      pool.rotation.x=-Math.PI/2;pool.position.set(side*2.75,1.511,z);
+      pool.renderOrder=-1;city.add(pool);
+      halo.position.set(-side*.47,4.93,.025);halo.scale.set(1.5,1.3,1);pole.add(halo);
       const car=vehicle(j+(side>0?2:0));
       city.add(car);
       car.position.set(side*(2.57+j%3*.13),1.507,z-(side>0?7.4:4.8)-(j%3)*.26);
@@ -468,7 +526,7 @@ export function buildScene(T,models){
     const sprays=[];
     for(let n=0;n<6;n++){
       const a=n*2.4+i,r=1.13-.1*n;
-      const branch=new T.Mesh(spray,crown);
+      const branch=new T.Mesh(i<18?spray:flatSpray,crown);
       branch.position.set(Math.cos(a)*r,2.05+n*.33,Math.sin(a)*r);
       branch.rotation.set(.38*Math.sin(n),a,.45*Math.cos(n));branch.castShadow=true;
       top.add(branch);sprays.push(branch);
@@ -487,51 +545,100 @@ export function buildScene(T,models){
     }
     trees.push({pivot,top,root,split,sprays,x,z,snap:i%3===1,limit:19+rand()*34});
   }
+  const flyingLeaf=new T.BufferGeometry();
+  flyingLeaf.setAttribute('position',new T.Float32BufferAttribute([
+    -.57,0,0,-.23,-.22,-.40,.16,-.13,-.47,.57,.45,-.07,.10,-.18,.48,-.28,-.3,.36,
+    0,.28,0,0,-.31,0
+  ],3));
+  flyingLeaf.setIndex([1,0,6,2,1,6,3,2,6,4,3,6,5,4,6,0,5,6,0,1,7,1,2,7,2,3,7,3,4,7,4,5,7,5,0,7]);
+  flyingLeaf.computeVertexNormals();
+  const scrapShape=new T.BoxGeometry(1,1,1,2,1,2);
+  const scrapVertices=scrapShape.attributes.position;
+  for(let index=0;index<scrapVertices.count;index++){
+    const x=scrapVertices.getX(index),z=scrapVertices.getZ(index);
+    scrapVertices.setXYZ(index,x*(.91+.18*z),scrapVertices.getY(index)+1.8*z*z+.32*x*z,z+.13*x);
+  }
+  scrapShape.computeVertexNormals();
   for(let i=0;i<115;i++){
-    scraps.push(mesh(scene,i%4?0x556238:i%8?0xb97754:0x94a29f,0,0,0,.4+rand(),.08,.4));
+    const light=i%4!==0;
+    const piece=mesh(scene,light?[0x556238,0x374b34,0x707247][i%3]:i%8?0xb97754:0x94a29f,
+      0,0,0,.4+rand(),.08,.4,light?flyingLeaf:scrapShape);
+    piece.castShadow=false;
+    scraps.push(piece);
   }
   const chips=Array.from({length:72},()=>mesh(city,0xbcd6df,0,0,0,.068,.12,.014));
   const streetWater={time:water.clock,daylight:water.day,depth:{value:0},rainfall:{value:0},windAxis:water.axis,
-    reflected:{value:0},mirrorVP:water.mirrorVP,reflectionMap:water.reflectionMap};
+    fogDensity:{value:0},fogColor:{value:scene.fog.color},reflected:{value:0},
+    mirrorVP:water.mirrorVP,reflectionMap:water.reflectionMap};
   const flood=new T.Mesh(new T.PlaneGeometry(210,148),new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:streetWater,
-    vertexShader:`varying vec3 world;
-      void main(){world=(modelMatrix*vec4(position,1.)).xyz;
+    vertexShader:`varying vec3 world;varying vec2 pavement;
+      void main(){pavement=vec2(position.x,-position.y-71.);
+        world=(modelMatrix*vec4(position,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
-    fragmentShader:`varying vec3 world;
-      uniform float time,daylight,depth,rainfall;
+    fragmentShader:`varying vec3 world;varying vec2 pavement;
+      uniform float time,daylight,depth,rainfall,fogDensity;
+      uniform vec3 fogColor;
       uniform vec2 windAxis;
       uniform sampler2D reflectionMap;
       uniform mat4 mirrorVP;
       uniform float reflected;
+      vec2 hash(vec2 point){
+        vec3 seed=fract(point.xyx*vec3(.1031,.1030,.0973));
+        seed+=dot(seed,seed.yzx+33.33);
+        return fract((seed.xx+seed.yz)*seed.zy);
+      }
+      float field(vec2 point){
+        vec2 tile=floor(point),blend=smoothstep(0.,1.,fract(point));
+        return mix(mix(hash(tile).x,hash(tile+vec2(1,0)).x,blend.x),
+          mix(hash(tile+vec2(0,1)).x,hash(tile+1.).x,blend.x),blend.y);
+      }
       void main(){
-        vec2 p=world.xz;
+        vec2 p=pavement;
         float dist=length(cameraPosition-world);
-        float pool=sin(p.x*1.3+sin(p.y*.61))+sin(p.y*.83+p.x*.8+.6*cos(p.x*2.));
-        float gutter=smoothstep(1.4,3.6,abs(p.x))*(1.-smoothstep(4.,4.6,abs(p.x)));
-        float coverage=smoothstep(-.4,.5,pool+gutter+min(depth*25.,3.8)-1.2);
+        float pool=.68*field(p*vec2(.72,.39))+.24*field(p*vec2(2.5,1.4)+8.)+.08*field(p*8.);
+        float gutter=smoothstep(1.8,3.82,abs(p.x))*(1.-smoothstep(3.9,4.13,abs(p.x)));
+        float coverage=smoothstep(.54,.71,pool+.22*gutter+min(depth*2.8,.75)+rainfall*.08);
         float curb=smoothstep(3.91,4.17,abs(p.x));
         coverage*=mix(1.,smoothstep(.11,.26,depth),curb);
-        vec2 cell=p*3.2;
-        float seed=fract(sin(dot(floor(cell),vec2(41.5,73.3)))*4375.);
-        vec2 center=.24+.52*fract(seed*vec2(19.3,47.7));
-        float age=fract(time*(1.4+seed)+seed*11.);
-        float radius=age*(.16+.08*seed);
-        float ring=(1.-smoothstep(.005,.041,abs(length(fract(cell)-center)-radius)))*(1.-age)*rainfall;
-        float flow=.66*sin(13.*p.x+1.4*sin(p.y*4.7-time*2.)+time*windAxis.x*4.)*
-                   sin(8.*p.y-time*2.+sin(4.2*p.x))+.34*sin(23.*p.x+16.*p.y-time*2.3);
-        float sheen=pow(1.-normalize(cameraPosition-world).y,3.);
-        vec3 color=mix(vec3(.09,.16,.18),vec3(.55,.65,.69),clamp(.16+sheen+.09*flow,0.,1.));
-        color+=vec3(.21*ring+.022*flow)*(1.-smoothstep(7.,26.,dist));
-        color*=.28+.72*daylight;
+        if(coverage<.003)discard;
+        vec2 cell=p*3.4,seed=hash(floor(cell));
+        vec2 center=.24+.52*seed,offset=fract(cell)-center;
+        float radius=length(offset),age=fract(time*(1.15+seed.x*.8)+seed.y*11.);
+        float phase=radius-age*.225,band=1.-smoothstep(.018,.07,abs(phase));
+        float detail=1.-smoothstep(8.,27.,dist);
+        float impact=rainfall*band*(1.-age)*detail;
+        vec2 ripple=offset/max(.015,radius)*cos(phase*69.)*impact;
+        vec2 crosswind=vec2(-windAxis.y,windAxis.x);
+        float chop=sin(dot(p,windAxis)*11.+sin(dot(p,crosswind)*3.)-time*4.);
+        float chop2=sin(dot(p,windAxis)*21.+dot(p,crosswind)*8.-time*6.);
+        vec2 slope=.023*ripple+(windAxis*chop+crosswind*.45*chop2)*rainfall*.025*detail;
+        vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+        float cosine=max(0.,dot(normalize(cameraPosition-world),normal));
+        float fresnel=.02+.98*pow(1.-cosine,5.);
+        float fog=1.-exp(-fogDensity*fogDensity*dist*dist);
+        vec3 surface=mix(vec3(.008,.012,.015),vec3(.044,.056,.062),daylight);
+        surface=mix(surface,vec3(.038,.045,.046)*(.26+.74*daylight),smoothstep(.11,.6,depth));
+        surface=mix(surface,fogColor,fog*.78);
+        vec3 bounce=mix(vec3(.009,.015,.027),vec3(.16,.20,.24),daylight);
+        bounce=mix(bounce,fogColor,fog*.78);
+        float reflectivity=.2+.65*fresnel;
         if(reflected>.5){
           vec4 hit=mirrorVP*vec4(world,1.);
-          vec2 uv=hit.xy/max(.001,hit.w)*.5+.5;
-          uv+=vec2(flow*.002,flow*.006+ring*.016)*(.25+.75*rainfall);
-          vec3 imageColor=texture2D(reflectionMap,clamp(uv,.002,.998)).rgb;
-          color=mix(color,imageColor,.48+.33*sheen);
+          vec2 uv=hit.xy/max(.001,hit.w)*.5+.5+slope*.27;
+          vec2 edge=min(uv,1.-uv);
+          float valid=step(.001,hit.w)*smoothstep(0.,.04,min(edge.x,edge.y));
+          vec2 spread=vec2(.0025,.007)*(.45+.8*rainfall);
+          vec3 imageColor=texture2D(reflectionMap,uv).rgb*.6
+            +.2*(texture2D(reflectionMap,uv+spread).rgb+texture2D(reflectionMap,uv-spread).rgb);
+          bounce=mix(bounce,imageColor*.73,valid);
+          reflectivity+=valid*.15;
         }
-        gl_FragColor=vec4(color,coverage*min(.89,.27+sheen*.32+depth*1.45));
+        vec3 color=mix(surface,bounce,reflectivity);
+        color+=vec3(.15,.18,.20)*impact*(.2+.8*daylight);
+        gl_FragColor=vec4(color,coverage*min(.94,.24+fresnel*.61+depth*1.55));
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
       }`
   }));
   city.add(flood);flood.rotation.x=-Math.PI/2;flood.position.z=-71;
@@ -775,7 +882,7 @@ export function buildScene(T,models){
       if(!obj.visible)return;
       const f=wrap(i*.618+t*(light?.42:.26),1);
       const along=f*45-22,across=i%27-13+Math.sin(t*3+i);
-      obj.scale.set(light?.18:.62,.025,light?.08:.29);
+      obj.scale.set(light?.09+.023*(i%5):.27+.063*(i%5),light?.031:.032,light?.10:.24);
       obj.position.set(along*dx-across*dz,1.65+(light?1+i%6:1.6)*Math.sin(f*Math.PI),along*dz+across*dx-12);
       obj.rotation.set(t*4+i,i+t,t*2);
     });
@@ -783,12 +890,18 @@ export function buildScene(T,models){
     const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
     water.day.value=day+.22*(1-day)*v.overlap;
     const wet=clamp(v.rain/24,0,1);
-    wetStreet(wet);vehicle.setWet(wet);
     const cloud=clamp(.45*stress+v.rain/40,0,1);
+    wetStreet(wet);vehicle.setWet(wet,day,cloud);
     lamps.emissiveIntensity=2*(1-day)+cloud;
     zones.forEach((zone,i)=>{
       zone.power=districtPower(m.follow?v.peak:v.gridStress,v.pond,zone.bend,i);
       zone.bulb.emissiveIntensity=zone.power*(2.7*(1-day)+cloud);
+      const glow=zone.power*Math.max(0,1-1.4*day);
+      const lit=land&&glow>.025&&m.theater.quality!=='low';
+      zone.pool.visible=lit;
+      zone.halo.visible=lit;
+      zone.pool.opacity=glow*(.21+.14*wet);
+      zone.halo.opacity=glow*(.32+.20*wet);
     });
     for(const {base} of roofs){
       const power=zones[base.userData.zone].power;
@@ -869,7 +982,7 @@ export function buildScene(T,models){
     dome.position.copy(camera.position);
     sky.layers.value=m.theater.quality==='low'?6:12;
     sky.time.value=t;sky.day.value=day;
-    sky.cover.value=cloud;sky.eye.value=v.eye;
+    sky.cover.value=cloud;sky.eye.value=v.eye;sky.citySky.value=+land;
     const now=performance.now()/1000;
     if(!reduced&&m.play&&v.rain>14&&now>(m.nextFlash??0)){
       m.nextFlash=now+8+Math.abs(Math.sin(t))*9;
@@ -880,8 +993,10 @@ export function buildScene(T,models){
     scene.fog.color.lerp(new T.Color(0xc4d9fa),pulse*.4);
     if(skyline||m.cam===5)scene.fog.density*=.53+.16*wet;
     if(indoors)scene.fog.density*=.47;
+    if(land&&m.cam===1)scene.fog.density*=.68;
     const veil=wet*(.55+.25*Math.sin(t*.83)+.2*Math.sin(t*1.37));
     scene.fog.color.lerp(new T.Color(0x657683),veil*day*.6);
+    streetWater.fogDensity.value=scene.fog.density;
     sun.intensity*=1-.34*veil;
     ambient.intensity*=1-.15*veil;
     rain.position.copy(camera.position);
@@ -894,7 +1009,8 @@ export function buildScene(T,models){
       const x=wrap(drops[j]+speed*m.driftX,36)-18,z=wrap(drops[j+2]+speed*m.driftZ,36)-18;
       const y=wrap(drops[j+1]-t*speed,20)-10;
       pos.setXYZ(j/3,x,y,z);
-      pos.setXYZ(j/3+1,x+dx*stress*.76,y-.47,z+dz*stress*.76);
+      const streak=.52+speed*.052;
+      pos.setXYZ(j/3+1,x+dx*stress*.76*streak,y-.47*streak,z+dz*stress*.76*streak);
     }
     pos.needsUpdate=true;
     rain.material.opacity=reduced?0:Math.min(.64,v.rain*.016*(.85+.5*gust)+squall*.24*surge)*(.48+.52*day);
