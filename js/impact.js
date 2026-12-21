@@ -1,7 +1,8 @@
-import {clamp} from './rules.js?v=1b46f0d31004';
-import {model} from './world.js?v=1b46f0d31004';
-import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=1b46f0d31004';
-import {cityDetail} from './city-detail.js?v=1b46f0d31004';
+import {clamp} from './rules.js?v=e69fec91ba71';
+import {model} from './world.js?v=e69fec91ba71';
+import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=e69fec91ba71';
+import {cityDetail} from './city-detail.js?v=e69fec91ba71';
+import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=e69fec91ba71';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -316,7 +317,9 @@ export function buildScene(T,models){
   const roofs=[],trees=[],scraps=[];
   mesh(city,0x49545c,0,-1,-76,230,5,158);
   const inland=mesh(city,0x586b57,0,-1,83,230,5,160);
-  const environment=streetEnvironment(T),wetStreet=streetSurface(T,city,mesh);
+  const environment=streetEnvironment(T),streetSurfaceKit=streetSurface(T,city,mesh);
+  const junction=junctionStreet(T,mesh,streetSurfaceKit.kit);
+  city.add(junction.group);
   const vehicle=parkedVehicles(T,environment),shopfront=shopfronts(T);
   function facade(floors,style){
     const key=floors+':'+style;
@@ -428,7 +431,7 @@ export function buildScene(T,models){
     if(!i)continue;
     const x=i*10,z=-5-11*j,floors=2+Math.floor(rand()*(3+j*2)),h=floors*2.4;
     const w=5.5+rand()*2.9;
-    mesh(city,0x787f84,x,1.52,z,9.1,.12,9);
+    const foundation=mesh(city,0x787f84,x,1.52,z,9.1,.12,9);
     const base=mesh(city,0x364552,x,1.5+h/2,z,w,h,7);
     const style=Math.floor(rand()*4);
     base.material=facade(floors,style);
@@ -477,7 +480,7 @@ export function buildScene(T,models){
       mesh(canopy,0xbbb6a3,side*1.3,-.1,1.8,.05,.23,3.6);
       for(const at of [.08,1.8,3.52])mesh(canopy,0x494d50,side*.66,.055,at,1.32,.04,.05);
     }
-    roofs.push({roof,base,panel,panes,canopy,x,h,z,depth,w,limit:23+rand()*33});
+    roofs.push({foundation,roof,base,panel,panes,canopy,x,h,z,depth,w,limit:23+rand()*33});
   }
   const glowImage=document.createElement('canvas');glowImage.width=glowImage.height=64;
   const glowBrush=glowImage.getContext('2d'),falloff=glowBrush.createRadialGradient(32,32,0,32,32,32);
@@ -573,20 +576,28 @@ export function buildScene(T,models){
   const chips=Array.from({length:72},()=>mesh(city,0xbcd6df,0,0,0,.068,.12,.014));
   const streetWater={time:water.clock,daylight:water.day,depth:{value:0},rainfall:{value:0},windAxis:water.axis,
     fogDensity:{value:0},fogColor:{value:scene.fog.color},reflected:{value:0},
+    pilot:{value:0},runoff:{value:new T.Vector3()},pavementOrigin:{value:-71},
     mirrorVP:water.mirrorVP,reflectionMap:water.reflectionMap};
-  const flood=new T.Mesh(new T.PlaneGeometry(210,148),new T.ShaderMaterial({
+  const openFlood=new T.PlaneGeometry(210,148),localFlood=new T.PlaneGeometry(55,96,56,96);
+  const flood=new T.Mesh(openFlood,new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:streetWater,
     vertexShader:`varying vec3 world;varying vec2 pavement;
-      void main(){pavement=vec2(position.x,-position.y-71.);
+      uniform float pilot,pavementOrigin;
+      uniform vec3 runoff;
+      ${gradeGLSL}
+      void main(){pavement=vec2(position.x,-position.y+pavementOrigin);
         world=(modelMatrix*vec4(position,1.)).xyz;
+        if(pilot>.5)world.y=${ROAD_LEVEL}+.005+max(streetGrade(pavement),streetHead(pavement,runoff));
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
     fragmentShader:`varying vec3 world;varying vec2 pavement;
-      uniform float time,daylight,depth,rainfall,fogDensity;
+      uniform float time,daylight,depth,rainfall,fogDensity,pilot;
+      uniform vec3 runoff;
       uniform vec3 fogColor;
       uniform vec2 windAxis;
       uniform sampler2D reflectionMap;
       uniform mat4 mirrorVP;
       uniform float reflected;
+      ${gradeGLSL}
       vec2 hash(vec2 point){
         vec3 seed=fract(point.xyx*vec3(.1031,.1030,.0973));
         seed+=dot(seed,seed.yzx+33.33);
@@ -602,9 +613,21 @@ export function buildScene(T,models){
         float dist=length(cameraPosition-world);
         float pool=.68*field(p*vec2(.72,.39))+.24*field(p*vec2(2.5,1.4)+8.)+.08*field(p*8.);
         float gutter=smoothstep(1.8,3.82,abs(p.x))*(1.-smoothstep(3.9,4.13,abs(p.x)));
-        float coverage=smoothstep(.54,.71,pool+.22*gutter+min(depth*2.8,.75)+rainfall*.08);
+        float waterDepth=depth;
+        float coverage=smoothstep(.54,.71,pool+.22*gutter+min(waterDepth*2.8,.75)+rainfall*.08);
         float curb=smoothstep(3.91,4.17,abs(p.x));
-        coverage*=mix(1.,smoothstep(.11,.26,depth),curb);
+        if(pilot>.5){
+          float crossRoad=(1.-smoothstep(3.52,3.70,abs(p.y-(${JUNCTION_Z}.))))*(1.-smoothstep(26.3,27.1,abs(p.x)));
+          float carriageway=max(1.-curb,crossRoad);
+          float head=streetHead(p,runoff);
+          float localDepth=head-streetGrade(p)-.114*(1.-carriageway);
+          waterDepth=max(0.,localDepth);
+          float edge=smoothstep(-.016,.035,localDepth+(pool-.68)*.081);
+          float damp=rainfall*.42*smoothstep(.52,.82,pool+.16*gutter)*carriageway;
+          coverage=max(edge,damp)*mix(smoothstep(.115,.15,head-streetGrade(p)),1.,carriageway);
+          coverage*=max(1.-smoothstep(6.4,8.8,abs(p.x)),
+            (1.-smoothstep(4.8,7.2,abs(p.y-(${JUNCTION_Z}.))))*(1.-smoothstep(25.,27.3,abs(p.x))));
+        }else coverage*=mix(1.,smoothstep(.11,.26,waterDepth),curb);
         if(coverage<.003)discard;
         vec2 cell=p*3.4,seed=hash(floor(cell));
         vec2 center=.24+.52*seed,offset=fract(cell)-center;
@@ -622,7 +645,7 @@ export function buildScene(T,models){
         float fresnel=.02+.98*pow(1.-cosine,5.);
         float fog=1.-exp(-fogDensity*fogDensity*dist*dist);
         vec3 surface=mix(vec3(.008,.012,.015),vec3(.044,.056,.062),daylight);
-        surface=mix(surface,vec3(.038,.045,.046)*(.26+.74*daylight),smoothstep(.11,.6,depth));
+        surface=mix(surface,vec3(.064,.055,.043)*(.26+.74*daylight),smoothstep(.09,.58,waterDepth)*.66);
         surface=mix(surface,fogColor,fog*.78);
         vec3 bounce=mix(vec3(.009,.015,.027),vec3(.16,.20,.24),daylight);
         bounce=mix(bounce,fogColor,fog*.78);
@@ -640,7 +663,7 @@ export function buildScene(T,models){
         }
         vec3 color=mix(surface,bounce,reflectivity);
         color+=vec3(.15,.18,.20)*impact*(.2+.8*daylight);
-        gl_FragColor=vec4(color,coverage*min(.94,.24+fresnel*.61+depth*1.55));
+        gl_FragColor=vec4(color,coverage*min(.94,.24+fresnel*.61+waterDepth*1.55));
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }`
@@ -674,12 +697,12 @@ export function buildScene(T,models){
   }
   for(let i=0;i<20;i++){
     const w=7-i*.15;
-    const tier=mesh(sh,steel,10,2+i*2,-12,w,2.02,w);
+    const tier=mesh(sh,steel,15.3,2+i*2,-7.6,w,2.02,w);
     tier.rotation.y=i*.069;tier.material=facade(2,3);
   }
   for(let i=0;i<10;i++){
     const w=6-i*.4;
-    mesh(sh,steel,-11,2+i*3,-17,w,3,w).material=facade(2,1);
+    mesh(sh,steel,-12.8,2+i*3,-24.4,w,3,w).material=facade(2,1);
   }
   for(let i=0;i<9;i++){
     const y=2+i*3,w=(29-y)/7;
@@ -731,7 +754,9 @@ export function buildScene(T,models){
     for(const y of [6.95,7.32])mesh(tokyo,steel,0,y,z,84,.075,.08);
     for(let x=-42;x<=42;x+=3)mesh(tokyo,steel,x,6.91,z,.09,.88,.09);
   }
-  const reservedRoof=(x,z,shanghai,tokyo)=>shanghai&&Math.abs(x)<=10&&z>=-16||tokyo&&x===10&&z===-5;
+  const reservedRoof=(x,z,shanghai,tokyo)=>shanghai&&(
+    Math.abs(x)<=10&&z>=-16||z===JUNCTION_Z&&Math.abs(x)<=30||
+    z===-5&&x===20||z===-27&&x===-10)||tokyo&&x===10&&z===-5;
   const roofHeightScale=(shanghai,tokyo)=>tokyo?.62:shanghai?1.13:1;
   let detail,detailChecked=false,balconies,balconyRegion,balconyPlacements,detailSet;
   function installDetail(){
@@ -787,7 +812,9 @@ export function buildScene(T,models){
       }
     }
     let fineCars=0;
-    sh.visible=m.region==='上海 · 黄浦江';tokyo.visible=m.region==='东京湾';
+    const pilot=land&&m.region===PILOT_REGION;
+    sh.visible=pilot;tokyo.visible=m.region==='东京湾';
+    junction.group.visible=pilot;
     water.bridge.value=tokyo.visible?1:0;
     city.visible=land;inland.visible=!m.coast;
     sea.visible=boat.visible=seaOnly||m.coast;
@@ -795,17 +822,24 @@ export function buildScene(T,models){
     water.clock.value=t;water.storm.value=waves*(sh.visible?.34:1);
     sea.position.y=waves*1.3-.3;
     const depth=clamp((m.follow?v.total:v.pond)*.004,0,1.45);
+    const approach=v.junction?.[0]??depth*.55,basin=v.junction?.[1]??depth,branch=v.junction?.[2]??depth*.65;
+    streetWater.pilot.value=+pilot;
+    streetWater.runoff.value.set(approach,basin,branch);
+    streetWater.pavementOrigin.value=pilot?-43:-71;
+    flood.geometry=pilot?localFlood:openFlood;
     streetWater.depth.value=depth;
     streetWater.rainfall.value=clamp(v.rain/24,0,1);
-    flood.visible=depth>.001||v.rain>.5;
+    flood.visible=(pilot?Math.max(approach,basin,branch)>.006:depth>.001)||v.rain>.5;
+    flood.position.z=streetWater.pavementOrigin.value;
     flood.position.y=1.506+depth;
     flotsam.forEach((piece,i)=>{
-      piece.visible=land&&m.cam===1&&depth>.025+i*.002&&v.treeLoad>16+i*.32;
+      const pieceZ=-wrap(i*13.42+t*Math.min(1,depth*3)*(.45+.13*(i%5)),38);
+      const available=pilot?basin*(1-clamp(Math.abs(pieceZ-JUNCTION_Z)/15,0,1)):depth;
+      piece.visible=land&&m.cam===1&&available>.025+i*.002&&v.treeLoad>16+i*.32;
       if(!piece.visible)return;
       const phase=i*17+t*.9;
-      const drift=t*Math.min(1,depth*3)*(.45+.13*(i%5));
       piece.position.set(1.68*Math.sin(i*13)+.26*Math.sin(phase)+dx*.32,
-        flood.position.y+.015+.009*Math.sin(phase*3),-wrap(i*13.42+drift,38));
+        (pilot?ROAD_LEVEL+.019+available:flood.position.y)+.015+.009*Math.sin(phase*3),pieceZ);
       piece.rotation.set(.08*Math.sin(phase),phase*.35,.12*Math.cos(phase));
     });
     const heading=v.cross?.dir||0,cross=Math.min(.75,(v.cross?.wind||0)*.012*(1+.45*v.overlap));
@@ -819,6 +853,10 @@ export function buildScene(T,models){
       }
       const float=m.follow?0:clamp((v.pond-95-j*6)/160,0,1);
       car.position.copy(start);
+      if(pilot){
+        if(Math.abs(start.z-JUNCTION_Z)<5.7)car.position.z=JUNCTION_Z-(side>0?7.3:6.3);
+        car.position.y+=roadGrade(start.x,car.position.z);
+      }
       car.position.y+=float*(.57+.05*Math.sin(t+j));
       car.position.x+=float*dx*1.3;
       car.position.z+=float*dz*3;
@@ -864,16 +902,21 @@ export function buildScene(T,models){
       zone.bend=Math.max(zone.bend,strain*strain);
       const bend=strain*strain*(.58+.13*Math.sin(j+side))+stress*.023*Math.sin(t*4+j);
       pole.rotation.set(bend*Math.sin(direction),0,-bend*Math.cos(direction));
+      pole.visible=!pilot||Math.abs(pole.position.z-JUNCTION_Z)>5.1;
     }
     const hits=[];
     let used=0;
     const hit=(kind,x,z)=>hits.push({kind,x,z});
     for(const {pivot,top,root,split,sprays,x,z,limit,damage,snap} of trees){
+      const cornerTree=pilot&&Math.abs(x)<5&&Math.abs(z-JUNCTION_Z)<4.7;
+      const plantX=cornerTree?Math.sign(x)*(5.9+Math.abs(z-JUNCTION_Z)*.26):x;
+      const plantZ=cornerTree?JUNCTION_Z+(z<=JUNCTION_Z?-5.9:5.6)+(Math.sign(x)*.27):z;
+      pivot.position.set(plantX,cornerTree?ROAD_LEVEL+roadGrade(plantX,plantZ)+.10:1.5,plantZ);
       const {start=Infinity,direction=v.dir}=damage.get(v.area)||{};
       const f=clamp((m.hour-start)/.68,0,1),k=f*f*(3-2*f);
       if(k>.5){fallen++;if(snap)snapped++;}
       split.visible=snap&&k>.28;
-      if(k>.5&&!pivot.userData.down)hit(snap?'snap':'tree',x,z);
+      if(k>.5&&!pivot.userData.down)hit(snap?'snap':'tree',plantX,plantZ);
       pivot.userData.down=k>.5;
       const phase=t*3.6+x*.36+z*.19;
       const bend=(1-k)*stress*(.34+.1*Math.sin(phase)+.13*gust);
@@ -888,10 +931,11 @@ export function buildScene(T,models){
         branch.rotation.z=.45*Math.cos(n)+bend*.62*Math.sin(phase*1.7+n);
       });
     }
-    for(const {roof,base,panel,panes,canopy,x,h,z,limit,damage,w,depth} of roofs){
+    for(const {foundation,roof,base,panel,panes,canopy,x,h,z,limit,damage,w,depth} of roofs){
       const {start=Infinity,direction=v.dir}=damage.get(v.area)||{};
       const reserved=reservedRoof(x,z,sh.visible,tokyo.visible);
       base.visible=roof.visible=panel.visible=!reserved;
+      foundation.visible=!pilot||z!==JUNCTION_Z||Math.abs(x)>30;
       if(canopy)canopy.visible=!reserved;
       if(reserved)continue;
       const height=h*roofHeightScale(sh.visible,tokyo.visible);
@@ -949,7 +993,8 @@ export function buildScene(T,models){
     water.day.value=day+.22*(1-day)*v.overlap;
     const wet=clamp(v.rain/24,0,1);
     const cloud=clamp(.45*stress+v.rain/40,0,1);
-    wetStreet(wet);vehicle.setWet(wet,day,cloud);detail?.setWet(wet,day,cloud);
+    streetSurfaceKit.update(pilot?Math.max(wet,Math.min(.48,basin*1.7)):wet,pilot);
+    vehicle.setWet(wet,day,cloud);detail?.setWet(wet,day,cloud);
     lamps.emissiveIntensity=2*(1-day)+cloud;
     zones.forEach((zone,i)=>{
       zone.power=districtPower(m.follow?v.peak:v.gridStress,v.pond,zone.bend,i);
@@ -961,6 +1006,7 @@ export function buildScene(T,models){
       zone.pool.opacity=glow*(.21+.14*wet);
       zone.halo.opacity=glow*(.32+.20*wet);
     });
+    if(pilot)junction.update((side,end)=>zones[zoneAt(side,end>0?1:2)].power,t,day,wet);
     for(const {base} of roofs){
       const power=zones[base.userData.zone].power;
       base.material.roughness=.49-.31*wet;
@@ -987,9 +1033,9 @@ export function buildScene(T,models){
       const age=wrap(i*.618+t*(.05+.003*v.wind),1);
       const along=age*90-45,side=wrap(i*17,59)-29;
       const lift=Math.sin(age*Math.PI);
-      sheet.position.set(dx*along-dz*side,1.9+lift*(1+i%4),dz*along+dx*side-10);
+      sheet.position.set(dx*along-dz*side,1.9+lift*(1+i%4),dz*along+dx*side-(pilot?18:10));
       sheet.scale.set(12+lift*14,2+lift*(3+i%5+(i%3===0?14:0)),1);
-      sheet.material.opacity=curtain*lift*(.18+.19*day);
+      sheet.material.opacity=curtain*lift*(.18+.19*day)*(pilot?.66+.64*lift:1);
     });
     ambient.intensity=.35+.59*day;
     scene.background.lerp(new T.Color(0x86bfea),v.eye*.65).lerp(new T.Color(0x14253e),1-day);
@@ -1052,6 +1098,7 @@ export function buildScene(T,models){
     if(skyline||m.cam===5)scene.fog.density*=.53+.16*wet;
     if(indoors)scene.fog.density*=.47;
     if(land&&m.cam===1)scene.fog.density*=.68;
+    if(pilot&&(m.cam===1||indoors))scene.fog.density*=.78;
     const veil=wet*(.55+.25*Math.sin(t*.83)+.2*Math.sin(t*1.37));
     scene.fog.color.lerp(new T.Color(0x657683),veil*day*.6);
     streetWater.fogDensity.value=scene.fog.density;
@@ -1084,7 +1131,7 @@ export function buildScene(T,models){
     if(reflective&&(!m.play||reduced||mirrorStreet!==street||mirrorData!==m.data||mirrorCam!==m.cam||Math.abs(t-mirrorTime)>=(m.theater.ratio<1.2?.18:.1))){
       mirrorData=m.data;mirrorCam=m.cam;mirrorTime=t;
       mirrorStreet=street;
-      const level=street?flood.position.y:sea.position.y;
+      const level=street?(pilot?ROAD_LEVEL+.018+basin:flood.position.y):sea.position.y;
       mirror.copy(camera);
       mirror.position.y=2*level-camera.position.y;
       camera.getWorldDirection(direction);direction.y*=-1;

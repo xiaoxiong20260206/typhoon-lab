@@ -15,6 +15,8 @@ function randomSequence(seed){
 }
 
 export function streetSurface(T,city,mesh){
+  const generic=new T.Group();
+  city.add(generic);
   const image=canvas(512,1024),brush=image.getContext('2d'),rand=randomSequence(916);
   const pixels=brush.createImageData(image.width,image.height);
   for(let row=0;row<image.height;row++)for(let col=0;col<image.width;col++){
@@ -38,7 +40,7 @@ export function streetSurface(T,city,mesh){
   const deck=new T.Mesh(new T.PlaneGeometry(7.9,94),new T.MeshStandardMaterial({
     map:asphalt,bumpMap:asphalt,bumpScale:.023,roughness:.86
   }));
-  deck.rotation.x=-Math.PI/2;deck.position.set(0,1.504,-43);deck.receiveShadow=true;city.add(deck);
+  deck.rotation.x=-Math.PI/2;deck.position.set(0,1.504,-43);deck.receiveShadow=true;generic.add(deck);
 
   const pavers=canvas(256,256),paving=pavers.getContext('2d');
   paving.fillStyle='#55585a';paving.fillRect(0,0,256,256);
@@ -51,10 +53,10 @@ export function streetSurface(T,city,mesh){
   blocks.wrapT=blocks.wrapS=T.RepeatWrapping;blocks.repeat.set(1,27);
   const concrete=new T.MeshStandardMaterial({map:blocks,bumpMap:blocks,bumpScale:.019,roughness:.83});
   for(const side of [-1,1]){
-    mesh(city,0x9b9b91,side*4.01,1.565,-43,.18,.13,94);
-    mesh(city,0x696861,side*4.14,1.56,-43,.12,.12,94);
+    mesh(generic,0x9b9b91,side*4.01,1.565,-43,.18,.13,94);
+    mesh(generic,0x696861,side*4.14,1.56,-43,.12,.12,94);
     const walk=new T.Mesh(new T.PlaneGeometry(3.05,94),concrete);
-    walk.rotation.x=-Math.PI/2;walk.position.set(side*5.62,1.632,-43);walk.receiveShadow=true;city.add(walk);
+    walk.rotation.x=-Math.PI/2;walk.position.set(side*5.62,1.632,-43);walk.receiveShadow=true;generic.add(walk);
   }
 
   const paint=canvas(128,128),ink=paint.getContext('2d');
@@ -87,7 +89,7 @@ export function streetSurface(T,city,mesh){
       transform.position.set(x,1.509,z);transform.scale.set(w,d,1);transform.updateMatrix();
       marker.setMatrixAt(index,transform.matrix);
     });
-    marker.receiveShadow=true;city.add(marker);
+    marker.receiveShadow=true;generic.add(marker);
   }
 
   const iron=canvas(96,48),grate=iron.getContext('2d');
@@ -103,12 +105,33 @@ export function streetSurface(T,city,mesh){
     transform.position.set(index%2?3.7:-3.7,1.509,-3-Math.floor(index/2)*10.8);
     transform.updateMatrix();drains.setMatrixAt(index,transform.matrix);
   }
-  drains.receiveShadow=true;city.add(drains);
-  return wet=>{
+  drains.receiveShadow=true;generic.add(drains);
+  const sideMap=asphalt.clone();
+  sideMap.wrapS=T.RepeatWrapping;sideMap.repeat.set(2.6,1.12);sideMap.needsUpdate=true;
+  const crossAsphalt=deck.material.clone();
+  crossAsphalt.map=crossAsphalt.bumpMap=sideMap;
+  const tactileImage=canvas(64,64),dots=tactileImage.getContext('2d');
+  dots.fillStyle='#aa8646';dots.fillRect(0,0,64,64);
+  for(let row=0;row<7;row++)for(let col=0;col<6;col++){
+    const x=5+10*col,y=5+9*row;
+    dots.fillStyle='#7a622d';dots.beginPath();dots.arc(x+.8,y+.9,2.4,0,Math.PI*2);dots.fill();
+    dots.fillStyle='#c5a661';dots.beginPath();dots.arc(x,y,2.1,0,Math.PI*2);dots.fill();
+  }
+  const tactileMap=texture(T,tactileImage);
+  const kit={asphalt:deck.material,crossAsphalt,paving:concrete,
+    curb:new T.MeshStandardMaterial({color:0x3c3c36,roughness:.84}),
+    marking:new T.MeshStandardMaterial({color:0x969180,map:stencil,alphaTest:.48,roughness:.72}),
+    tactile:new T.MeshStandardMaterial({map:tactileMap,bumpMap:tactileMap,bumpScale:.017,roughness:.78}),
+    grate:grating};
+  function update(wet,pilot){
+    generic.visible=!pilot;
     deck.material.roughness=.86-.37*wet;
     deck.material.color.setScalar(1-.27*wet);
+    crossAsphalt.roughness=deck.material.roughness;
+    crossAsphalt.color.copy(deck.material.color);
     concrete.roughness=.83-.25*wet;
-  };
+  }
+  return {update,kit};
 }
 
 function hull(T,sections,ring,color,glass){
