@@ -1,4 +1,4 @@
-import {clamp} from './rules.js?v=f44a3e592b4b';
+import {clamp} from './rules.js?v=b4f52a82c66a';
 
 export const SOUND_BEDS=['breeze','gust','rain','downpour','glass-rain','surf'];
 export const SOUND_SPOTS=['thunder','thunder-far','tree','snap','metal','glass','cue'];
@@ -85,6 +85,7 @@ export class StormSound{
     this.enabled=true;this.applyVolume();
     if(!this.job)this.job=Promise.allSettled([...SOUND_BEDS,...SOUND_SPOTS].map(name=>this.load(name))).finally(()=>{this.job=null;});
     await this.job;
+    if(!this.enabled)return;
     if(!this.channels.breeze&&!this.channels.gust&&!this.channels.rain&&!this.channels.downpour){
       this.disable();
       throw Error('环境录音未能加载，请重试');

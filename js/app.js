@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=f44a3e592b4b';
-import {summaryName,displayName,asymmetry} from './rules.js?v=f44a3e592b4b';
-import {makeLandTest} from './geo.js?v=f44a3e592b4b';
-import {localizeNames} from './names.js?v=f44a3e592b4b';
-import {PacificMap} from './map.js?v=f44a3e592b4b';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=f44a3e592b4b';
-import {bindForge} from './forge.js?v=f44a3e592b4b';
-import {bindStormLibrary} from './library.js?v=f44a3e592b4b';
-import {StormSound} from './sound.js?v=f44a3e592b4b';
-import {initShell} from './shell.js?v=f44a3e592b4b';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=f44a3e592b4b';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=f44a3e592b4b';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=b4f52a82c66a';
+import {summaryName,displayName,asymmetry} from './rules.js?v=b4f52a82c66a';
+import {makeLandTest} from './geo.js?v=b4f52a82c66a';
+import {localizeNames} from './names.js?v=b4f52a82c66a';
+import {PacificMap} from './map.js?v=b4f52a82c66a';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=b4f52a82c66a';
+import {bindForge} from './forge.js?v=b4f52a82c66a';
+import {bindStormLibrary} from './library.js?v=b4f52a82c66a';
+import {StormSound} from './sound.js?v=b4f52a82c66a';
+import {initShell} from './shell.js?v=b4f52a82c66a';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=b4f52a82c66a';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=b4f52a82c66a';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=f44a3e592b4b').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=b4f52a82c66a').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -87,7 +87,7 @@ async function init(){
 }
 async function initTheater(polygons=map.polygons){
   try{
-    const {StormTheater}=await import('./theater.js?v=f44a3e592b4b');
+    const {StormTheater}=await import('./theater.js?v=b4f52a82c66a');
     theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
     theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
     get('assets/city-detail.json').then(detail=>{map.models.city=detail;}).catch(()=>{});
@@ -382,7 +382,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=f44a3e592b4b');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=b4f52a82c66a');
       const boards={score:[],wind:[],count:[],impact:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
@@ -431,23 +431,25 @@ function bind(){
   };
   $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
+  let soundToggleSequence=0;
   async function toggleSound(){
-    if(toggleSound.pending)return;
-    toggleSound.pending=true;
+    const sequence=++soundToggleSequence;
     try{
       if(sound.enabled&&sound.volume&&sound.ctx.state==='running')sound.disable();
       else{
         if(!sound.volume){$('volume').value=40;sound.setVolume(.4);}
         await sound.enable();
+        if(sequence!==soundToggleSequence)return;
         sound.cue('preview');
       }
       $('soundButton').textContent=sound.enabled?'声音已开启':'开启声音';
       $('soundButton').setAttribute('aria-pressed',String(sound.enabled));
       updatePlayback();
     }catch(error){
+      if(sequence!==soundToggleSequence)return;
       $('siteSound').textContent='重试声音';
       toast(`声音未开启：${error.message}`);
-    }finally{toggleSound.pending=false;}
+    }
   }
   $('siteSound').onclick=toggleSound;
   $('soundButton').onclick=toggleSound;
