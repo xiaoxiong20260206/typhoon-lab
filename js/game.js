@@ -1,9 +1,9 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=e69fec91ba71';
-import {buildScene} from './impact.js?v=e69fec91ba71';
-import {PLACES} from './geo.js?v=e69fec91ba71';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=e69fec91ba71';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=f44a3e592b4b';
+import {buildScene} from './impact.js?v=f44a3e592b4b';
+import {PLACES} from './geo.js?v=f44a3e592b4b';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=f44a3e592b4b';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=e69fec91ba71';
+import {distance,radiusAt,windRings} from './rules.js?v=f44a3e592b4b';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -195,6 +195,7 @@ export class StormGame{
    $('captionToggle').after(voice);
    const synth=window.speechSynthesis;
    this.stopVoice=()=>{
+     this.narrating=false;
      if(this.utterance){this.utterance=null;synth.cancel();}
      this.spoken='';
    };
@@ -206,13 +207,16 @@ export class StormGame{
      if(!this.voice||!this.play||document.hidden||this.utterance)return;
      const line=$('stormCaption').textContent;
      if(!line||line===this.spoken)return;
-     const speaker=synth.getVoices().find(v=>v.localService&&/^zh[-_]CN/i.test(v.lang));
+     if(performance.now()<(this.voiceRest||0))return;
+     const speakers=synth.getVoices().filter(v=>v.localService&&/^zh[-_]CN/i.test(v.lang));
+     const speaker=speakers.find(v=>/enhanced|premium|natural|增强|优质/i.test(v.name))||speakers[0];
      if(!speaker)return unavailable();
      const u=new SpeechSynthesisUtterance(line);
      this.utterance=u;this.spoken=line;
-     u.voice=speaker;u.lang=speaker.lang;u.rate=1.04;u.volume=.78;
-     u.onend=()=>{if(this.utterance===u)this.utterance=null;};
-     u.onerror=()=>{if(this.utterance===u){this.utterance=null;unavailable();}};
+     u.voice=speaker;u.lang=speaker.lang;u.rate=.92;u.volume=.73;
+     u.onstart=()=>{if(this.utterance===u)this.narrating=true;};
+     u.onend=()=>{if(this.utterance===u){this.utterance=null;this.narrating=false;this.voiceRest=performance.now()+1900;}};
+     u.onerror=()=>{if(this.utterance===u){this.utterance=null;this.narrating=false;unavailable();}};
      synth.speak(u);
    };
    if(!synth||!window.SpeechSynthesisUtterance){unavailable();voice.disabled=true;}

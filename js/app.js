@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=e69fec91ba71';
-import {summaryName,displayName,asymmetry} from './rules.js?v=e69fec91ba71';
-import {makeLandTest} from './geo.js?v=e69fec91ba71';
-import {localizeNames} from './names.js?v=e69fec91ba71';
-import {PacificMap} from './map.js?v=e69fec91ba71';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=e69fec91ba71';
-import {bindForge} from './forge.js?v=e69fec91ba71';
-import {bindStormLibrary} from './library.js?v=e69fec91ba71';
-import {StormSound} from './sound.js?v=e69fec91ba71';
-import {initShell} from './shell.js?v=e69fec91ba71';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=e69fec91ba71';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=e69fec91ba71';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=f44a3e592b4b';
+import {summaryName,displayName,asymmetry} from './rules.js?v=f44a3e592b4b';
+import {makeLandTest} from './geo.js?v=f44a3e592b4b';
+import {localizeNames} from './names.js?v=f44a3e592b4b';
+import {PacificMap} from './map.js?v=f44a3e592b4b';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=f44a3e592b4b';
+import {bindForge} from './forge.js?v=f44a3e592b4b';
+import {bindStormLibrary} from './library.js?v=f44a3e592b4b';
+import {StormSound} from './sound.js?v=f44a3e592b4b';
+import {initShell} from './shell.js?v=f44a3e592b4b';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=f44a3e592b4b';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=f44a3e592b4b';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=e69fec91ba71').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=f44a3e592b4b').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -87,7 +87,7 @@ async function init(){
 }
 async function initTheater(polygons=map.polygons){
   try{
-    const {StormTheater}=await import('./theater.js?v=e69fec91ba71');
+    const {StormTheater}=await import('./theater.js?v=f44a3e592b4b');
     theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
     theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
     get('assets/city-detail.json').then(detail=>{map.models.city=detail;}).catch(()=>{});
@@ -116,7 +116,7 @@ function updateGameHud(){
     const soundLabel=!sound.enabled?'开启声音':!sound.volume?'恢复音量':g.play?'关闭声音':'声音开 · 暂停';
     if($('siteSound').textContent!==soundLabel)$('siteSound').textContent=soundLabel;
     if($('siteSound').getAttribute('aria-pressed')!==String(sound.enabled))$('siteSound').setAttribute('aria-pressed',sound.enabled);
-    sound.update({wind:g.wind||0,status:'tropical',pan:g.pan,rain:g.rain||0,city:g.city,coast:g.coast,splash:g.splash,swell:g.swell,indoors:g.cam===6,impacts:g.impacts,area:g.region||g.coord,series:g.data,hour:g.hour},'follow',g.play);
+    sound.update({wind:g.wind||0,status:'tropical',pan:g.pan,rain:g.rain||0,city:g.city,coast:g.coast,splash:g.splash,swell:g.swell,indoors:g.cam===6,narrating:g.narrating,impacts:g.impacts,area:g.region||g.coord,series:g.data,hour:g.hour},'follow',g.play);
   }else{
     hud.hidden=true;document.body.classList.remove('game-active');
     state.playing=g.resume;updatePlayback();$('gameButton').focus();
@@ -382,7 +382,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=e69fec91ba71');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=f44a3e592b4b');
       const boards={score:[],wind:[],count:[],impact:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
@@ -432,6 +432,8 @@ function bind(){
   $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
   async function toggleSound(){
+    if(toggleSound.pending)return;
+    toggleSound.pending=true;
     try{
       if(sound.enabled&&sound.volume&&sound.ctx.state==='running')sound.disable();
       else{
@@ -445,7 +447,7 @@ function bind(){
     }catch(error){
       $('siteSound').textContent='重试声音';
       toast(`声音未开启：${error.message}`);
-    }
+    }finally{toggleSound.pending=false;}
   }
   $('siteSound').onclick=toggleSound;
   $('soundButton').onclick=toggleSound;
