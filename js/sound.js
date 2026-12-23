@@ -1,4 +1,4 @@
-import {clamp} from './rules.js?v=e4dc1fe6b410';
+import {clamp} from './rules.js?v=3769e21e7c64';
 
 export function audioPreference(name,value){
   try{
@@ -15,6 +15,7 @@ const smooth=(start,end,value)=>{
   return amount*amount*(3-2*amount);
 };
 const stamp=new URL(import.meta.url).search;
+const firstSounds=['breeze','rain','gust','downpour','glass-rain','surf'];
 
 export function soundscape(storm,view='overview'){
   const silent=!storm||storm.status==='dissipated';
@@ -65,7 +66,7 @@ export class StormSound{
   load(name){
     if(this.buffers.has(name))return Promise.resolve(this.buffers.get(name));
     const url=new URL(`../assets/sound/${name}.mp3${stamp}`,import.meta.url);
-    return fetch(url).then(response=>{
+    return fetch(url,{signal:AbortSignal.timeout(18000)}).then(response=>{
       if(!response.ok)throw Error(`音效 ${name} 加载失败`);
       return response.arrayBuffer();
     }).then(bytes=>this.ctx.decodeAudioData(bytes)).then(buffer=>{
@@ -73,6 +74,16 @@ export class StormSound{
       if(SOUND_BEDS.includes(name))this.loop(name,buffer);
       return buffer;
     });
+  }
+  loadEnvironment(){
+    const names=[...firstSounds,...SOUND_SPOTS];
+    const worker=async()=>{
+      while(names.length){
+        const name=names.shift();
+        try{await this.load(name);}catch{}
+      }
+    };
+    return Promise.all(Array.from({length:4},worker));
   }
   loop(name,buffer){
     const c=this.ctx,source=c.createBufferSource(),gain=c.createGain();
@@ -93,7 +104,7 @@ export class StormSound{
     if(this.activation!==activation)return;
     if(this.ctx.state!=='running')throw Error('音频设备未就绪');
     this.enabled=true;this.applyVolume();
-    if(!this.job)this.job=Promise.allSettled([...SOUND_BEDS,...SOUND_SPOTS].map(name=>this.load(name))).finally(()=>{this.job=null;});
+    if(!this.job)this.job=this.loadEnvironment().finally(()=>{this.job=null;});
     await this.job;
     if(!this.enabled||this.activation!==activation)return;
     if(!this.channels.breeze&&!this.channels.gust&&!this.channels.rain&&!this.channels.downpour){
@@ -114,7 +125,10 @@ export class StormSound{
       this.voiceBuffers.set(name,fetch(url,{signal:AbortSignal.timeout(12000)}).then(response=>{
         if(!response.ok)throw Error('Narration unavailable');
         return response.arrayBuffer();
-      }).then(bytes=>this.ctx.decodeAudioData(bytes)));
+      }).then(bytes=>this.ctx.decodeAudioData(bytes)).catch(error=>{
+        this.voiceBuffers.delete(name);
+        throw error;
+      }));
     }
     return this.voiceBuffers.get(name);
   }

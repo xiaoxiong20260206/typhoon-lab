@@ -1,11 +1,11 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=e4dc1fe6b410';
-import {buildScene} from './impact.js?v=e4dc1fe6b410';
-import {PLACES} from './geo.js?v=e4dc1fe6b410';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=e4dc1fe6b410';
-import {CommentaryPlayback,commentaryCue} from './commentary.js?v=e4dc1fe6b410';
-import {audioPreference} from './sound.js?v=e4dc1fe6b410';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=3769e21e7c64';
+import {buildScene} from './impact.js?v=3769e21e7c64';
+import {PLACES} from './geo.js?v=3769e21e7c64';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=3769e21e7c64';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=3769e21e7c64';
+import {audioPreference} from './sound.js?v=3769e21e7c64';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=e4dc1fe6b410';
+import {distance,radiusAt,windRings} from './rules.js?v=3769e21e7c64';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -203,6 +203,8 @@ export class StormGame{
      const beat=this.commentary.next(this.caption,performance.now());
      if(!beat)return;
      const name=this.commentary.recording(beat);
+     const failed=this.voiceFailures.get(name);
+     if(failed&&(failed.attempts>=2||performance.now()<failed.retryAt))return;
      const request=this.voiceRequest={};
      sound.narrationBuffer(name).then(buffer=>{
        if(this.voiceRequest!==request)return;
@@ -211,10 +213,10 @@ export class StormGame{
          this.voiceClip=null;this.narrating=false;
          if(completed)this.commentary.defer(performance.now()+4200);
        });
-       if(clip){this.voiceClip=clip;this.narrating=true;this.commentary.started(beat.id);}
+       if(clip){this.voiceFailures.delete(name);this.voiceClip=clip;this.narrating=true;this.commentary.started(beat.id);}
      }).catch(()=>{
        if(this.voiceRequest!==request)return;
-       this.commentary.started(beat.id);
+       this.voiceFailures.set(name,{attempts:(failed?.attempts||0)+1,retryAt:performance.now()+2200});
        this.captions=true;$('stormCaption').hidden=false;$('captionToggle').setAttribute('aria-pressed','true');
      }).finally(()=>{if(this.voiceRequest===request)this.voiceRequest=null;});
    };
@@ -444,6 +446,7 @@ export class StormGame{
    this.auto=false;
    this.motionTime=this.driftX=this.driftZ=0;
    this.commentary.reset();this.caption=null;this.windowNoteUntil=0;
+   this.voiceFailures=new Map();
    const {storm,frames,ids}=this.site;
    this.follow=!point;
    $('radarPanel').hidden=true;
