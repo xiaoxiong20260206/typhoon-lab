@@ -1,9 +1,10 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=b4f52a82c66a';
-import {buildScene} from './impact.js?v=b4f52a82c66a';
-import {PLACES} from './geo.js?v=b4f52a82c66a';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=b4f52a82c66a';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=4d14af244146';
+import {buildScene} from './impact.js?v=4d14af244146';
+import {PLACES} from './geo.js?v=4d14af244146';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=4d14af244146';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=4d14af244146';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=b4f52a82c66a';
+import {distance,radiusAt,windRings} from './rules.js?v=4d14af244146';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -159,26 +160,17 @@ export function highlightAt(cues,hour){
  return {rate:gap<1?.5:gap<4?2:12,label:gap<1?nearest.label:gap<4?(nearest.hour>hour?'即将 · ':'过后 · ')+nearest.label:'快进'};
 }
 export function explainScene(v,prev,water,follow){
- if(v.eye>.5)return '这里进入了模拟风眼。短暂的平静不代表台风已经过去。';
- if(prev.eye&&!follow&&v.wind>prev.wind)return '风眼远离，风又强了起来。留意雨丝偏转的方向。';
- if(!follow&&v.pond>30&&v.rain<8)return '雨势已弱，街面积水还在。排水需要时间。';
- if(water&&v.swell>v.wind+6)return '风已减弱，水面仍在起伏。浪比风更晚平息。';
- if(v.wind-prev.wind>5)return '风速正在快速上升。风速翻倍，风压约为原来的四倍。';
- if(v.rain>18)return '密集的雨滴散射光线，远处的轮廓开始模糊。';
- if(water&&v.wind>17)return '浪尖破碎，泡沫被强风拉成长条，指向下风侧。';
- if(v.wind>17)return '强风穿过楼群，楼角和狭窄街道容易出现局地强风。';
- if(v.rain>2)return '风把下落的雨滴推向一侧。雨线越斜，横向风的影响越明显。';
- if(follow)return '镜头跟随最大风速带。台风最强的风通常出现在眼墙附近。';
- return '这里是固定观测点。台风中心的最大风速，不等于这里的风速。';
+ return commentaryCue(v,prev,{water,follow,city:!water}).text;
 }
 export class StormGame{
  constructor(theater,map,notify){
    this.theater=theater;this.map=map;this.notify=notify;this.active=false;this.rate=1;
+   this.commentary=new CommentaryPlayback();
    $('highlights').onclick=()=>{
      this.auto=!this.auto;
      this.heldShot=null;
      if(this.auto){
-       if(this.hour>=this.end||this.hour>this.cues.at(-1).hour)this.hour=Math.max(0,this.cues[0].hour-4);
+       if(this.hour>=this.end||this.hour>this.cues.at(-1).hour)this.seek(Math.max(0,this.cues[0].hour-4));
        this.play=true;
      }
      this.still=null;
@@ -197,7 +189,6 @@ export class StormGame{
    this.stopVoice=()=>{
      this.narrating=false;
      if(this.utterance){this.utterance=null;synth.cancel();}
-     this.spoken='';
    };
    const unavailable=()=>{
      this.voice=false;voice.textContent='仅字幕';voice.setAttribute('aria-pressed','false');
@@ -205,17 +196,16 @@ export class StormGame{
    };
    this.narrate=()=>{
      if(!this.voice||!this.play||document.hidden||this.utterance)return;
-     const line=$('stormCaption').textContent;
-     if(!line||line===this.spoken)return;
-     if(performance.now()<(this.voiceRest||0))return;
+     const beat=this.commentary.next(this.caption,performance.now());
+     if(!beat)return;
      const speakers=synth.getVoices().filter(v=>v.localService&&/^zh[-_]CN/i.test(v.lang));
      const speaker=speakers.find(v=>/enhanced|premium|natural|增强|优质/i.test(v.name))||speakers[0];
      if(!speaker)return unavailable();
-     const u=new SpeechSynthesisUtterance(line);
-     this.utterance=u;this.spoken=line;
+     const u=new SpeechSynthesisUtterance(beat.text);
+     this.utterance=u;
      u.voice=speaker;u.lang=speaker.lang;u.rate=.92;u.volume=.73;
-     u.onstart=()=>{if(this.utterance===u)this.narrating=true;};
-     u.onend=()=>{if(this.utterance===u){this.utterance=null;this.narrating=false;this.voiceRest=performance.now()+1900;}};
+     u.onstart=()=>{if(this.utterance===u){this.narrating=true;this.commentary.started(beat.id);}};
+     u.onend=()=>{if(this.utterance===u){this.utterance=null;this.narrating=false;this.commentary.defer(performance.now()+4200);}};
      u.onerror=()=>{if(this.utterance===u){this.utterance=null;this.narrating=false;unavailable();}};
      synth.speak(u);
    };
@@ -237,12 +227,15 @@ export class StormGame{
    plot.onpointermove=e=>{
      if(!plot.hasPointerCapture(e.pointerId))return;
      const box=plot.getBoundingClientRect();
-     this.play=false;this.hour=clamp((e.clientX-box.left)/box.width,0,1)*this.end;
+     this.seek(clamp((e.clientX-box.left)/box.width,0,1)*this.end);
    };
-   $('localHour').oninput=e=>{this.hour=+e.target.value;this.play=false;};
-   $('localPlay').onclick=()=>{if(this.hour>=this.end)this.hour=0;this.play=!this.play;};
-   $('peakWind').onclick=()=>{this.hour=this.peakTime;this.play=false;};
-   for(const b of hud.querySelectorAll('[data-cam]'))b.onclick=()=>this.camera(+b.dataset.cam);
+   $('localHour').oninput=e=>this.seek(+e.target.value);
+   $('localPlay').onclick=()=>{
+     if(this.hour>=this.end){this.hour=0;this.commentary.reset();this.windowNoteUntil=0;}
+     this.play=!this.play;
+   };
+   $('peakWind').onclick=()=>this.seek(this.peakTime);
+   for(const b of hud.querySelectorAll('[data-cam]'))b.onclick=()=>this.camera(+b.dataset.cam,true);
    const toggle=$('menuToggle'),options=$('siteOptions');
    const menu=open=>{
      options.hidden=!open;
@@ -278,7 +271,14 @@ export class StormGame{
    hud.onlostpointercapture=()=>drag=null;
    hud.onwheel=e=>{if(e.target!==hud)return;e.preventDefault();this.zoom=clamp(this.zoom+e.deltaY*.001,.4,2);};
  }
- camera(i){
+ seek(hour){
+   this.play=false;this.hour=hour;this.still=null;this.windowNoteUntil=0;
+   this.commentary.skipAtNextFrame();
+   this.stopVoice();
+ }
+ camera(i,requested=false){
+   if(i!==6)this.windowNoteUntil=0;
+   else if(requested&&this.cam!==6)this.windowNoteUntil=performance.now()+11000;
    this.heldShot=null;
    this.cam=i;this.angle=0;this.zoom=1;
    for(const b of document.querySelectorAll('[data-cam]'))b.setAttribute('aria-pressed',+b.dataset.cam===i);
@@ -302,7 +302,7 @@ export class StormGame{
    };
    $('nextStorm').onclick=()=>{
      const next=this.report.find(r=>r.hour!==null&&r.hour>this.hour);
-     if(next){this.hour=next.hour;this.play=false;this.still=null;}
+     if(next)this.seek(next.hour);
    };
    $('followSite').onclick=()=>this.configure(null);
    this.notify();return true;
@@ -404,7 +404,7 @@ export class StormGame{
      $('stationNote').append('\n同组对比（风峰 · 累计雨量）\n'+this.site.cities+'\n');
      for(const [name,h] of [['起始画面',0],['结束画面',this.end]]){
        const b=document.createElement('button');b.textContent=name;
-       b.onclick=()=>{this.hour=h;dialog.close();};
+       b.onclick=()=>{this.seek(h);dialog.close();};
        $('stationNote').append(b);
      }
    }
@@ -422,7 +422,7 @@ export class StormGame{
        if(hour!==null){
          const peak=document.createElement('button');
          peak.textContent=(wind?'风峰':'雨峰')+' +'+hour+'h';
-         peak.onclick=()=>{this.hour=hour;dialog.close();};
+         peak.onclick=()=>{this.seek(hour);dialog.close();};
          line.append(peak);
        }
      }
@@ -437,7 +437,7 @@ export class StormGame{
    this.stopVoice();
    this.auto=false;
    this.motionTime=this.driftX=this.driftZ=0;
-   this.captionUntil=0;
+   this.commentary.reset();this.caption=null;this.windowNoteUntil=0;
    const {storm,frames,ids}=this.site;
    this.follow=!point;
    $('radarPanel').hidden=true;
@@ -456,7 +456,7 @@ export class StormGame{
    if(!strip.hidden)for(const row of this.report){
      const chip=document.createElement('button');
      chip.disabled=row.hour===null;
-     chip.onclick=()=>{this.hour=row.hour;this.play=false;};
+     chip.onclick=()=>this.seek(row.hour);
      strip.append(chip);this.chips.set(row.storm.sourceId,chip);
    }
    this.stripHour=-1;
@@ -500,7 +500,7 @@ export class StormGame{
      const b=document.createElement('button');
      b.textContent='+'+hour+'h · '+label+(wind?' '+wind.toFixed(1)+' m/s':'');
      b.title=b.textContent;
-     b.onclick=()=>{this.hour=hour;this.play=false;};
+     b.onclick=()=>this.seek(hour);
      return b;
    }));
    this.hour=clamp(this.hour,0,this.end);
@@ -594,18 +594,18 @@ export class StormGame{
    this.junction=v.junction?{runoff:v.junction,stage:v.junctionStage,rain:v.rain}:null;
    if(this.region)v.terrain=.5;
    this.damage=this.render(this.theater.renderer,this,v,reduced);
-   const now=performance.now(),inEye=v.eye>.5;
-   if(!this.play||now>=this.captionUntil||inEye!==this.captionEye){
-     let line=explainScene(v,this.data[Math.max(0,i-1)],!this.city||this.coast,this.follow);
-     if(!this.follow&&ids.size>1&&!inEye){
-       const next=this.upcoming;
-       if(next&&next.hour-i<=12)line=displayName(next.storm)+'将在约 '+(next.hour-i)+' 小时后达到本站单场峰值。'+(v.pond>10?'上一阶段的积水仍未退去。':'');
-       else if(a.hits.length>1)line='当前有 '+a.hits.length+' 场台风影响本站。'+a.hits[0].name+'的风力最强，合成风速为 '+v.wind.toFixed(1)+' 米每秒。';
-     }
-     if(a.overlap.score)line=a.overlap.count+' 场风雨叠加，'+
-       (v.wind<a.hits[0].wind*.8?'不同风向部分抵消，降雨仍在叠加。':this.coast?'留意近岸碎浪和横扫岸线的水雾。':'留意街区能见度和积水变化。');
-     $('stormCaption').textContent=line;
-     this.captionUntil=now+3600;this.captionEye=inEye;
+   const now=performance.now(),previous=this.data[Math.max(0,i-1)],next=this.upcoming;
+   this.caption=commentaryCue(v,{...previous,eye:a.eye||previous.eye},{
+     follow:this.follow,city:this.city,water:!this.city||this.coast,hits:a.hits,overlapCount:a.overlap.count,
+     upcoming:!this.follow&&ids.size>1&&next&&next.hour-i<=12?{name:displayName(next.storm),hours:next.hour-i}:null,
+     windowNote:this.cam===6&&now<this.windowNoteUntil
+   });
+   this.commentary.observe(this.caption.id);
+   writeLabel('stormCaption',this.commentary.subtitle(this.caption));
+   const lightning=this.flashTime&&now-this.flashTime*1000<1750;
+   if(this.play&&(this.impacts?.some(event=>event.distance<50)||lightning)){
+     this.stopVoice();
+     this.commentary.defer(now+(lightning?4800:1600));
    }
    this.swell=v.swell;
    this.narrate();

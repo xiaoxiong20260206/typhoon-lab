@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=b4f52a82c66a';
-import {summaryName,displayName,asymmetry} from './rules.js?v=b4f52a82c66a';
-import {makeLandTest} from './geo.js?v=b4f52a82c66a';
-import {localizeNames} from './names.js?v=b4f52a82c66a';
-import {PacificMap} from './map.js?v=b4f52a82c66a';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=b4f52a82c66a';
-import {bindForge} from './forge.js?v=b4f52a82c66a';
-import {bindStormLibrary} from './library.js?v=b4f52a82c66a';
-import {StormSound} from './sound.js?v=b4f52a82c66a';
-import {initShell} from './shell.js?v=b4f52a82c66a';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=b4f52a82c66a';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=b4f52a82c66a';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=4d14af244146';
+import {summaryName,displayName,asymmetry} from './rules.js?v=4d14af244146';
+import {makeLandTest} from './geo.js?v=4d14af244146';
+import {localizeNames} from './names.js?v=4d14af244146';
+import {PacificMap} from './map.js?v=4d14af244146';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=4d14af244146';
+import {bindForge} from './forge.js?v=4d14af244146';
+import {bindStormLibrary} from './library.js?v=4d14af244146';
+import {StormSound} from './sound.js?v=4d14af244146';
+import {initShell} from './shell.js?v=4d14af244146';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=4d14af244146';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=4d14af244146';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -65,7 +65,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=b4f52a82c66a').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=4d14af244146').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -87,7 +87,7 @@ async function init(){
 }
 async function initTheater(polygons=map.polygons){
   try{
-    const {StormTheater}=await import('./theater.js?v=b4f52a82c66a');
+    const {StormTheater}=await import('./theater.js?v=4d14af244146');
     theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
     theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
     get('assets/city-detail.json').then(detail=>{map.models.city=detail;}).catch(()=>{});
@@ -382,7 +382,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=b4f52a82c66a');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=4d14af244146');
       const boards={score:[],wind:[],count:[],impact:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){

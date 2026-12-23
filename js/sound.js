@@ -1,4 +1,4 @@
-import {clamp} from './rules.js?v=b4f52a82c66a';
+import {clamp} from './rules.js?v=4d14af244146';
 
 export const SOUND_BEDS=['breeze','gust','rain','downpour','glass-rain','surf'];
 export const SOUND_SPOTS=['thunder','thunder-far','tree','snap','metal','glass','cue'];
