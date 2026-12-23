@@ -1,4 +1,12 @@
-import {clamp} from './rules.js?v=4d14af244146';
+import {clamp} from './rules.js?v=e4dc1fe6b410';
+
+export function audioPreference(name,value){
+  try{
+    const key=`typhoon-lab-audio-${name}`;
+    if(value!==undefined)localStorage.setItem(key,value?'on':'off');
+    return localStorage.getItem(key)!=='off';
+  }catch{return value??true;}
+}
 
 export const SOUND_BEDS=['breeze','gust','rain','downpour','glass-rain','surf'];
 export const SOUND_SPOTS=['thunder','thunder-far','tree','snap','metal','glass','cue'];
@@ -80,12 +88,14 @@ export class StormSound{
   }
   async enable(){
     if(!this.ctx)this.setup();
+    const activation=this.activation=(this.activation||0)+1;
     await this.ctx.resume();
+    if(this.activation!==activation)return;
     if(this.ctx.state!=='running')throw Error('音频设备未就绪');
     this.enabled=true;this.applyVolume();
     if(!this.job)this.job=Promise.allSettled([...SOUND_BEDS,...SOUND_SPOTS].map(name=>this.load(name))).finally(()=>{this.job=null;});
     await this.job;
-    if(!this.enabled)return;
+    if(!this.enabled||this.activation!==activation)return;
     if(!this.channels.breeze&&!this.channels.gust&&!this.channels.rain&&!this.channels.downpour){
       this.disable();
       throw Error('环境录音未能加载，请重试');
@@ -93,8 +103,35 @@ export class StormSound{
     if(this.input)this.update(...this.input);
   }
   disable(){
+    this.activation=(this.activation||0)+1;
     this.enabled=false;this.active=false;this.previous=null;
-    this.cancelSpots();this.applyVolume();this.ctx?.suspend().catch(()=>{});
+    this.voiceClip?.stop();this.cancelSpots();this.applyVolume();this.ctx?.suspend().catch(()=>{});
+  }
+  narrationBuffer(name){
+    this.voiceBuffers??=new Map();
+    if(!this.voiceBuffers.has(name)){
+      const url=new URL(`../assets/voice/${name}.mp3${stamp}`,import.meta.url);
+      this.voiceBuffers.set(name,fetch(url,{signal:AbortSignal.timeout(12000)}).then(response=>{
+        if(!response.ok)throw Error('Narration unavailable');
+        return response.arrayBuffer();
+      }).then(bytes=>this.ctx.decodeAudioData(bytes)));
+    }
+    return this.voiceBuffers.get(name);
+  }
+  speak(name,buffer,done){
+    if(!this.enabled||this.ctx?.state!=='running'||!this.volume||document.hidden)return null;
+    const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
+    source.buffer=buffer;gain.gain.value=.8;source.connect(gain);gain.connect(this.master);
+    const clip={stop:()=>{source.onended=null;source.stop();finish(false);}};
+    const finish=completed=>{
+      source.disconnect();gain.disconnect();
+      if(this.voiceClip===clip)this.voiceClip=null;
+      done(completed);
+    };
+    this.voiceClip=clip;this.lastNarration=name;
+    this.narrationCount=(this.narrationCount||0)+1;
+    source.onended=()=>finish(true);source.start();
+    return clip;
   }
   setVolume(value){this.volume=clamp(value,0,1);this.applyVolume();}
   target(parameter,value,lag){
@@ -205,6 +242,7 @@ export class StormSound{
     }
     return {enabled:this.enabled,volume:this.volume,state:this.ctx?.state||'uninitialized',impacts:this.impacts,
       eventCount:this.eventCount,rms,recordings:[...this.buffers.keys()],scene:this.mix?.scene,
-      cutoff:this.mix?.cutoff,beds:this.mix?.beds};
+      cutoff:this.mix?.cutoff,beds:this.mix?.beds,narrationCount:this.narrationCount||0,
+      narration:this.voiceClip?this.lastNarration:null,lastNarration:this.lastNarration};
   }
 }

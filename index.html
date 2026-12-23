@@ -6,26 +6,26 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4d14af244146">
-  <link rel="stylesheet" href="styles/base.css?v=4d14af244146">
-  <link rel="stylesheet" href="styles/layout.css?v=4d14af244146">
-  <link rel="stylesheet" href="styles/compact.css?v=4d14af244146">
-  <link rel="stylesheet" href="styles/forge.css?v=4d14af244146">
-  <link rel="stylesheet" href="styles/theater.css?v=4d14af244146">
-  <link rel="stylesheet" href="styles/immersive.css?v=4d14af244146">
-  <link rel="stylesheet" href="styles/library.css?v=4d14af244146">
-  <link rel="stylesheet" href="styles/polish.css?v=4d14af244146">
-  <link rel="preload" as="fetch" crossorigin href="assets/land.json?v=4d14af244146">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=4d14af244146">
-  <link rel="preload" as="fetch" crossorigin href="assets/models.json?v=4d14af244146">
-  <script defer src="assets/vendor/three.min.js?v=4d14af244146"></script>
-  <script type="module" src="js/app.js?v=4d14af244146"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/base.css?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/layout.css?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/compact.css?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/forge.css?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/theater.css?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/immersive.css?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/library.css?v=e4dc1fe6b410">
+  <link rel="stylesheet" href="styles/polish.css?v=e4dc1fe6b410">
+  <link rel="preload" as="fetch" crossorigin href="assets/land.json?v=e4dc1fe6b410">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=e4dc1fe6b410">
+  <link rel="preload" as="fetch" crossorigin href="assets/models.json?v=e4dc1fe6b410">
+  <script defer src="assets/vendor/three.min.js?v=e4dc1fe6b410"></script>
+  <script type="module" src="js/app.js?v=e4dc1fe6b410"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=4d14af244146" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=e4dc1fe6b410" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v7.16.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v7.17.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -92,7 +92,7 @@
         <button data-view="overview" class="active" aria-pressed="true">全域</button><button data-view="follow" aria-pressed="false">追风</button><button data-view="eye" aria-pressed="false">风眼近景</button><button data-view="orbit" aria-pressed="false" class="orbit-option">巡航</button>
         <span></span><button id="renderToggle" aria-pressed="true">3D / 切换二维</button>
       </div>
-      <div class="experience-controls"><button id="cinemaButton" aria-pressed="false">影院模式</button><button id="soundButton" aria-pressed="false">开启声音</button></div>
+      <div class="experience-controls"><button id="cinemaButton" aria-pressed="false">影院模式</button><button id="soundButton" aria-pressed="true">声音待播放 · 点击启用</button></div>
       <div class="sound-controls"><label for="volume">音量</label><input id="volume" type="range" min="0" max="100" value="40" aria-label="声音音量"><select id="quality" aria-label="三维画质"><option value="auto">自动画质</option><option value="high">精细画质</option><option value="low">轻量画质</option></select></div>
       <div id="theaterCaption" class="theater-caption"><span>STORM THEATER / 完整地球</span><strong>走近风暴的中心。</strong><small>西北太平洋实验域 · 立体云高与海浪为视觉示意</small></div>
       <section id="gameHud" hidden aria-label="风暴现场">
@@ -117,7 +117,7 @@
               <nav id="passages"></nav>
             </details>
             <details name="observation"><summary>声音与字幕</summary>
-              <nav><button id="siteSound" aria-pressed="false">开启声音</button><button id="captionToggle" aria-pressed="false">解读字幕</button></nav>
+              <nav><button id="siteSound" aria-pressed="true">声音待播放 · 点击启用</button><button id="captionToggle" aria-pressed="false">解读字幕</button></nav>
             </details>
             <button id="gameExit">返回地图</button>
             <small>场景与灾损为模拟，非实景</small>

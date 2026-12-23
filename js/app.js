@@ -1,15 +1,15 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=4d14af244146';
-import {summaryName,displayName,asymmetry} from './rules.js?v=4d14af244146';
-import {makeLandTest} from './geo.js?v=4d14af244146';
-import {localizeNames} from './names.js?v=4d14af244146';
-import {PacificMap} from './map.js?v=4d14af244146';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=4d14af244146';
-import {bindForge} from './forge.js?v=4d14af244146';
-import {bindStormLibrary} from './library.js?v=4d14af244146';
-import {StormSound} from './sound.js?v=4d14af244146';
-import {initShell} from './shell.js?v=4d14af244146';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=4d14af244146';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=4d14af244146';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=e4dc1fe6b410';
+import {summaryName,displayName,asymmetry} from './rules.js?v=e4dc1fe6b410';
+import {makeLandTest} from './geo.js?v=e4dc1fe6b410';
+import {localizeNames} from './names.js?v=e4dc1fe6b410';
+import {PacificMap} from './map.js?v=e4dc1fe6b410';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=e4dc1fe6b410';
+import {bindForge} from './forge.js?v=e4dc1fe6b410';
+import {bindStormLibrary} from './library.js?v=e4dc1fe6b410';
+import {StormSound,audioPreference} from './sound.js?v=e4dc1fe6b410';
+import {initShell} from './shell.js?v=e4dc1fe6b410';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=e4dc1fe6b410';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=e4dc1fe6b410';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -18,6 +18,15 @@ if(assetVersion)$('buildTag').title=`资源缓存版本 ${assetVersion}`;
 const state={scenario:['recurve','landfall','ocean'].includes(savedSession?.scenario)?savedSession.scenario:'recurve',env:{...DEFAULT_ENV,...savedSession?.env},seeds:[],history:savedSession?.history||[],activeHistory:new Set(savedSession?.activeHistory||[]),activeOfficial:new Set(savedSession?.activeOfficial||[]),visibleStorms:savedSession?.visibleStorms==null?null:new Set(savedSession.visibleStorms),hour:savedSession?.hour??48,selected:1,playing:false,speed:4};
 let map,run,names,officialStorms=[],isLand,forge,library,last=0,animationTime=0,lastPaint=0;
 let theater=null,shell;const sound=new StormSound();
+let soundWanted=audioPreference('master');
+function syncSoundControls(){
+  const label=!soundWanted?'开启声音':!sound.enabled?'声音待播放 · 点击启用':'关闭声音';
+  for(const id of ['soundButton','siteSound']){
+    const button=$(id);
+    if(button.textContent!==label)button.textContent=label;
+    if(button.getAttribute('aria-pressed')!==String(soundWanted))button.setAttribute('aria-pressed',String(soundWanted));
+  }
+}
 const endHour=()=>run.frames.length-1;
 function applySeeds(){
   const preset=SCENARIOS[state.scenario];
@@ -65,7 +74,7 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=4d14af244146').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=e4dc1fe6b410').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
@@ -87,8 +96,9 @@ async function init(){
 }
 async function initTheater(polygons=map.polygons){
   try{
-    const {StormTheater}=await import('./theater.js?v=4d14af244146');
+    const {StormTheater}=await import('./theater.js?v=e4dc1fe6b410');
     theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
+    theater.game.sound=sound;
     theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
     get('assets/city-detail.json').then(detail=>{map.models.city=detail;}).catch(()=>{});
   }
@@ -113,9 +123,7 @@ function updateGameHud(){
     if(g.flashTime&&performance.now()/1000-g.flashTime>1.6){
       if(sound.enabled)sound.thunder();g.flashTime=null;
     }
-    const soundLabel=!sound.enabled?'开启声音':!sound.volume?'恢复音量':g.play?'关闭声音':'声音开 · 暂停';
-    if($('siteSound').textContent!==soundLabel)$('siteSound').textContent=soundLabel;
-    if($('siteSound').getAttribute('aria-pressed')!==String(sound.enabled))$('siteSound').setAttribute('aria-pressed',sound.enabled);
+    syncSoundControls();
     sound.update({wind:g.wind||0,status:'tropical',pan:g.pan,rain:g.rain||0,city:g.city,coast:g.coast,splash:g.splash,swell:g.swell,indoors:g.cam===6,narrating:g.narrating,impacts:g.impacts,area:g.region||g.coord,series:g.data,hour:g.hour},'follow',g.play);
   }else{
     hud.hidden=true;document.body.classList.remove('game-active');
@@ -382,7 +390,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=4d14af244146');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=e4dc1fe6b410');
       const boards={score:[],wind:[],count:[],impact:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
@@ -431,29 +439,47 @@ function bind(){
   };
   $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
-  let soundToggleSequence=0;
-  async function toggleSound(){
-    const sequence=++soundToggleSequence;
-    try{
-      if(sound.enabled&&sound.volume&&sound.ctx.state==='running')sound.disable();
-      else{
-        if(!sound.volume){$('volume').value=40;sound.setVolume(.4);}
-        await sound.enable();
-        if(sequence!==soundToggleSequence)return;
-        sound.cue('preview');
-      }
-      $('soundButton').textContent=sound.enabled?'声音已开启':'开启声音';
-      $('soundButton').setAttribute('aria-pressed',String(sound.enabled));
-      updatePlayback();
-    }catch(error){
-      if(sequence!==soundToggleSequence)return;
-      $('siteSound').textContent='重试声音';
-      toast(`声音未开启：${error.message}`);
+  let activation;
+  function activateSound(explicit=false){
+    if(!soundWanted||sound.enabled)return;
+    if(!activation||explicit){
+      const request=enableSound().finally(()=>{if(activation===request)activation=null;});
+      activation=request;
     }
   }
+  async function enableSound(){
+    try{
+      await sound.enable();
+      if(!soundWanted)sound.disable();
+    }catch(error){
+      if(soundWanted)toast(`声音未开启：${error.message}`);
+    }finally{syncSoundControls();updatePlayback();}
+  }
+  function toggleSound(){
+    if(soundWanted&&(sound.enabled||activation)){
+      soundWanted=audioPreference('master',false);
+      theater?.game.stopVoice();
+      sound.disable();
+    }else{
+      soundWanted=audioPreference('master',true);
+      if(!sound.volume){$('volume').value=40;sound.setVolume(.4);}
+      activateSound(true);
+    }
+    syncSoundControls();
+    updatePlayback();
+  }
+  syncSoundControls();
+  for(const type of ['click','keydown'])document.addEventListener(type,event=>{
+    if(!event.isTrusted||event.target.closest?.('#soundButton,#siteSound')||
+       type==='keydown'&&!['Enter',' '].includes(event.key))return;
+    activateSound();
+  },true);
   $('siteSound').onclick=toggleSound;
   $('soundButton').onclick=toggleSound;
-  $('volume').addEventListener('input',e=>sound.setVolume(Number(e.target.value)/100));
+  $('volume').addEventListener('input',e=>{
+    sound.setVolume(Number(e.target.value)/100);
+    if(!sound.volume)theater?.game.stopVoice();
+  });
   $('quality').addEventListener('change',e=>theater?.setQuality(e.target.value));
   $('playButton').addEventListener('click',togglePlay);
   $('resetButton').addEventListener('click',()=>{state.hour=0;state.playing=false;animationTime=0;refresh();toast('已回到扰动生成时刻，命名与演化顺序保持不变。');});

@@ -1,4 +1,4 @@
-import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=4d14af244146';
+import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=e4dc1fe6b410';
 
 const TAU=Math.PI*2;
 function random(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}

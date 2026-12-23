@@ -1,8 +1,8 @@
-import {clamp} from './rules.js?v=4d14af244146';
-import {model} from './world.js?v=4d14af244146';
-import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=4d14af244146';
-import {cityDetail} from './city-detail.js?v=4d14af244146';
-import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=4d14af244146';
+import {clamp} from './rules.js?v=e4dc1fe6b410';
+import {model} from './world.js?v=e4dc1fe6b410';
+import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=e4dc1fe6b410';
+import {cityDetail} from './city-detail.js?v=e4dc1fe6b410';
+import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=e4dc1fe6b410';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);

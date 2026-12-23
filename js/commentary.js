@@ -1,4 +1,4 @@
-const lines={
+export const narrationLines={
   eye:'突然安静了。不是音响坏了，是我们进了模拟风眼。台风还没过去。',
   'eye-out':'刚才是间奏，不是片尾。看雨丝，风重新起来了，方向也可能和刚才不同。',
   'eye-out-plain':'模拟风眼已经过去，风雨正在回来。留意雨丝的方向。',
@@ -20,8 +20,11 @@ const lines={
   follow:'镜头现在追的是最大风速带，不是台风中心。最强的风通常在眼墙附近。',
   calm:'台风地图上已经很热闹了。我们这儿还没收到。中心有多强，和这里现在有多强，是两回事。',
   'after-storm':'本站这一阵风雨已经弱了。再看一眼路面，天气转好和街区恢复不是一回事。',
-  'opposing-wind':'风得看方向，雨得看总量。这一段，不同方向的风抵消了一部分，雨却还在叠加。'
+  'opposing-wind':'风得看方向，雨得看总量。这一段，不同方向的风抵消了一部分，雨却还在叠加。',
+  overlap:'这儿不止一场台风。风不能简单相加，得看方向；雨量就不一样了，还会叠加。',
+  upcoming:'下一场台风还在路上。想知道本站什么时候风最大，可以看时间轴上的标记。'
 };
+const lines=narrationLines;
 
 const cue=(id,text=lines[id])=>({id,text});
 
@@ -63,6 +66,9 @@ export class CommentaryPlayback{
   defer(until){this.quietUntil=Math.max(this.quietUntil,until);}
   subtitle(current){
     return current.id==='eye-out'&&!this.seen.has('eye')?lines['eye-out-plain']:current.text;
+  }
+  recording(current){
+    return current.id==='eye-out'&&!this.seen.has('eye')?'eye-out-plain':current.id;
   }
   next(current,now){
     if(!current||current.id===this.skip||this.seen.has(current.id)||now<this.quietUntil)return null;
