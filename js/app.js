@@ -1,19 +1,19 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=3191bf3ca046';
-import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=3191bf3ca046';
-import {makeLandTest} from './geo.js?v=3191bf3ca046';
-import {experimentNames,localizeNames} from './names.js?v=3191bf3ca046';
-import {PacificMap} from './map.js?v=3191bf3ca046';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=3191bf3ca046';
-import {bindForge} from './forge.js?v=3191bf3ca046';
-import {bindStormLibrary} from './library.js?v=3191bf3ca046';
-import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=3191bf3ca046';
-import {initShell} from './shell.js?v=3191bf3ca046';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=3191bf3ca046';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=3191bf3ca046';
-import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=3191bf3ca046';
-import {makeCityDemo} from './collapse.js?v=3191bf3ca046';
-import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=3191bf3ca046';
-import {fetchWithin,lastIndexMatching} from './compat.js?v=3191bf3ca046';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=8f61fd2ce25a';
+import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=8f61fd2ce25a';
+import {makeLandTest} from './geo.js?v=8f61fd2ce25a';
+import {experimentNames,localizeNames} from './names.js?v=8f61fd2ce25a';
+import {PacificMap} from './map.js?v=8f61fd2ce25a';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=8f61fd2ce25a';
+import {bindForge} from './forge.js?v=8f61fd2ce25a';
+import {bindStormLibrary} from './library.js?v=8f61fd2ce25a';
+import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=8f61fd2ce25a';
+import {initShell} from './shell.js?v=8f61fd2ce25a';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession,mergeSessionChanges} from './history.js?v=8f61fd2ce25a';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=8f61fd2ce25a';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=8f61fd2ce25a';
+import {makeCityDemo} from './collapse.js?v=8f61fd2ce25a';
+import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=8f61fd2ce25a';
+import {fetchWithin,lastIndexMatching} from './compat.js?v=8f61fd2ce25a';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -72,11 +72,15 @@ function applySeeds(){
 function sessionSnapshot(){
   const savedHour=pendingRestore&&pendingRestore.roster===state.activeOfficial&&!state.playing&&state.hour===pendingRestore.firstHour
     ?pendingRestore.restoreHour:state.hour;
-  return {version:1,scenario:state.scenario,env:state.env,hour:Math.floor(savedHour),history:state.history,activeHistory:[...state.activeHistory],activeOfficial:[...state.activeOfficial],visibleStorms:state.visibleStorms===null?null:[...state.visibleStorms]};
+  const selectedSource=pendingRestore?.selectedSource||selectedSourceId()||'base';
+  return {version:1,scenario:state.scenario,env:state.env,hour:Math.floor(savedHour),selectedSource,history:state.history,activeHistory:[...state.activeHistory],activeOfficial:[...state.activeOfficial],visibleStorms:state.visibleStorms===null?null:[...state.visibleStorms]};
 }
+let lastSavedLocal;
 function persist(quiet=false){
-  const saved=saveSession(sessionSnapshot());
-  storageReady=saved;
+  const snapshot=sessionSnapshot(),stored=loadSession();
+  const saved=saveSession(mergeSessionChanges(lastSavedLocal,snapshot,stored));
+  if(saved)lastSavedLocal=structuredClone(snapshot);
+  if(storageReady!==saved){storageReady=saved;updateLibrary();}
   if(!saved&&!quiet)toast('当前浏览器无法自动保存历史创建，模拟仍可继续使用。');
   return saved;
 }
@@ -138,15 +142,23 @@ async function init(){
   map.onCreate=(lon,lat)=>{if(forge?.picking){setCreating(false);forge.locate(lon,lat);}else createAt(lon,lat);};map.onSelect=selectStorm;
   const restoreHour=state.hour;
   applySeeds();
+  restoreSelectedSource(savedSession?.selectedSource);
   rebuild();bind();
   map.resize();
   if(!use3D)set3D(false);
-  window.addEventListener('beforeunload',()=>{sound.disable();persist(true);});
   $('loadState').hidden=true;
   requestAnimationFrame(tick);
   // Read-only diagnostics for reproducible local verification, no simulation mutations exposed.
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
-  pendingRestore=state.activeOfficial.size?{roster:state.activeOfficial,restoreHour,firstHour:state.hour}:null;
+  pendingRestore=state.activeOfficial.size?{roster:state.activeOfficial,restoreHour,firstHour:state.hour,
+    selectedSource:savedSession?.selectedSource?.startsWith('official:')?savedSession.selectedSource:null}:null;
+  lastSavedLocal=structuredClone(sessionSnapshot());
+  const flushSession=()=>{
+    clearTimeout(persistTimer);
+    if(JSON.stringify(sessionSnapshot())!==JSON.stringify(lastSavedLocal))persist(true);
+  };
+  window.addEventListener('pagehide',event=>{flushSession();if(!event.persisted)sound.disable();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSession();});
   requestAnimationFrame(()=>setTimeout(()=>{
     if(use3D&&!theaterInit)void initTheater();
     if(pendingRestore&&pendingRestore.roster===state.activeOfficial)void restoreOfficial(pendingRestore);
@@ -155,8 +167,8 @@ async function init(){
 async function restoreOfficial({roster,restoreHour,firstHour}){
   const restored=await Promise.allSettled([...roster].map(async id=>({id,storm:await loadOfficial(id)})));
   if(roster!==state.activeOfficial)return;
+  const selected=pendingRestore?.selectedSource||selectedSourceId();
   pendingRestore=null;
-  const selected=selectedSourceId();
   for(const result of restored){
     if(result.status==='fulfilled'&&!result.value.storm){
       roster.delete(result.value.id);state.visibleStorms?.delete('official:'+result.value.id);
@@ -169,7 +181,7 @@ async function restoreOfficial({roster,restoreHour,firstHour}){
 let theaterAssets,theaterInit;
 function loadTheaterAssets(){
   return theaterAssets??=Promise.all([
-    import('./theater.js?v=3191bf3ca046'),
+    import('./theater.js?v=8f61fd2ce25a'),
     get('assets/models.json').catch(()=>({})),
     touchDevice?get('assets/land.json').then(data=>data.polygons):Promise.resolve(map.polygons),
     new Promise((resolve,reject)=>{
@@ -278,10 +290,11 @@ function selectStorm(id){
     storm=run.frames[Math.floor(state.hour)].storms.find(item=>item.id===id);
   }
   if(!storm)return;
+  if(pendingRestore)pendingRestore.selectedSource=null;
   if(state.visibleStorms&&!state.visibleStorms.has(storm.sourceId)){
     state.visibleStorms.add(storm.sourceId);persist(true);
   }
-  state.selected=id;sound.cue();refresh();
+  state.selected=id;sound.cue();refresh();schedulePersist();
 }
 function selectedSourceId(){
   return run.frames[Math.floor(state.hour)].storms.find(storm=>storm.id===state.selected)?.sourceId||null;
@@ -324,7 +337,7 @@ function renameHistory(id,value){
   const sourceId=selectedSourceId();
   entry.seed.customName=name;applySeeds();restoreSelectedSource(sourceId);
   if(state.activeHistory.has(id)){state.playing=false;rebuild();}else refresh();
-  persist();toast(`名称已改为「${name}」，并自动保存。`);
+  const saved=persist(true);toast(`名称已改为「${name}」${saved?'，并自动保存。':'，但当前浏览器未能保存。'}`);
   return {ok:true,name};
 }
 function deleteHistory(id){
@@ -337,10 +350,11 @@ function deleteHistory(id){
   return true;
 }
 function exportHistoryBackup(){
-  persist(true);
-  const content=serializeSession(sessionSnapshot());
-  toast(`已导出 ${state.history.length} 个自建台风与当前实验选择的本地备份。`);
-  return {content,count:state.history.length};
+  const saved=persist(true)?loadSession():null;
+  const snapshot=saved||sessionSnapshot();
+  const content=serializeSession(snapshot),count=snapshot.history.length;
+  toast(`已导出 ${count} 个自建台风与当前实验选择的本地备份。`);
+  return {content,count};
 }
 async function importHistoryBackup(content){
   const merged=mergeSession(sessionSnapshot(),content);
@@ -410,6 +424,7 @@ function createAt(lon,lat,options={}){
   state.hour=Math.floor(state.hour);
   const seed={lon,lat,wind,infinite,size,sst,shear,scenario:options.scenario||state.scenario,bornAt:state.hour,customName:customName||undefined};
   const entry={id:`h${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`,seed,createdAt:Date.now()};
+  if(pendingRestore)pendingRestore.selectedSource=null;
   state.history.push(entry);state.activeHistory.add(entry.id);if(state.visibleStorms)state.visibleStorms.add(entry.id);applySeeds();
   restoreSelectedSource(entry.id);state.playing=false;setCreating(false);rebuild();
   const s=map.frame.storms.find(s=>s.id===state.selected);
@@ -551,7 +566,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=3191bf3ca046');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=8f61fd2ce25a');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){

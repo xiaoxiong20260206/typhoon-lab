@@ -1,5 +1,5 @@
-import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=3191bf3ca046';
-import {roundRect} from './compat.js?v=3191bf3ca046';
+import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=8f61fd2ce25a';
+import {roundRect} from './compat.js?v=8f61fd2ce25a';
 
 const TAU=Math.PI*2;
 function random(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}

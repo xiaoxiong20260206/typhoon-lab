@@ -1,8 +1,8 @@
-import {clamp,describe,distance,displayName,radiusAt} from './rules.js?v=3191bf3ca046';
-import {DEFAULT_NAMES} from './names.js?v=3191bf3ca046';
-import {cleanCustomName} from './naming.js?v=3191bf3ca046';
-import {replayOfficial} from './model-official.js?v=3191bf3ca046';
-import {SOURCE_TYPES} from './provenance.js?v=3191bf3ca046';
+import {clamp,describe,distance,displayName,radiusAt} from './rules.js?v=8f61fd2ce25a';
+import {DEFAULT_NAMES} from './names.js?v=8f61fd2ce25a';
+import {cleanCustomName} from './naming.js?v=8f61fd2ce25a';
+import {replayOfficial} from './model-official.js?v=8f61fd2ce25a';
+import {SOURCE_TYPES} from './provenance.js?v=8f61fd2ce25a';
 
 export const DEFAULT_ENV=Object.freeze({sst:29.5,shear:9,cold:65,size:1.2});
 export const SCENARIOS=Object.freeze({

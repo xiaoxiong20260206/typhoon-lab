@@ -1,4 +1,4 @@
-import {cleanCustomName} from './naming.js?v=3191bf3ca046';
+import {cleanCustomName} from './naming.js?v=8f61fd2ce25a';
 
 export const SESSION_KEY='typhoon-lab-session-v1';
 export const BACKUP_KEY=`${SESSION_KEY}-backup`;
@@ -50,7 +50,9 @@ function parseSession(raw){
     const activeOfficial=[...new Set((Array.isArray(data?.activeOfficial)?data.activeOfficial:[]).filter(value=>typeof value==='string'))].slice(0,500);
     const visibleStorms=data?.visibleStorms===null?null:Array.isArray(data?.visibleStorms)
       ?[...new Set(data.visibleStorms.filter(value=>typeof value==='string'))].slice(0,500):null;
-    return {version:1,scenario,env:normalizeEnv(data?.env),history,activeHistory:[...active],activeOfficial,visibleStorms,hour:finite(Number(data?.hour),0,2500)?Number(data.hour):48};
+    return {version:1,scenario,env:normalizeEnv(data?.env),history,activeHistory:[...active],activeOfficial,visibleStorms,
+      hour:finite(Number(data?.hour),0,2500)?Number(data.hour):48,
+      ...(typeof data.selectedSource==='string'?{selectedSource:data.selectedSource}:{})};
   }catch{return null;}
 }
 function parseBackup(raw){
@@ -106,11 +108,51 @@ export function saveSession(session,storage=defaultStorage()){
   if(!storage)return false;
   let raw;
   try{raw=JSON.stringify(session);}catch{return false;}
-  let saved=false;
-  for(const key of [SESSION_KEY,BACKUP_KEY,ARCHIVE_KEY]){
-    try{storage.setItem(key,raw);saved=true;}catch{}
-  }
-  return saved;
+  // The primary is authoritative on reload; a mirror alone can be masked
+  // by an older primary, so it cannot count as a successful save.
+  try{
+    storage.setItem(SESSION_KEY,raw);
+    if(storage.getItem(SESSION_KEY)!==raw)return false;
+  }catch{return false;}
+  for(const key of [BACKUP_KEY,ARCHIVE_KEY])try{storage.setItem(key,raw);}catch{}
+  return true;
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+// Apply only changes made in this tab to the latest authoritative save.
+// Unchanged stale records cannot overwrite newer edits or revive deletions.
+export function mergeSessionChanges(previous,current,stored){
+  if(!stored||!previous)return current;
+  const oldHistory=new Map(previous.history.map(entry=>[entry.id,entry]));
+  const currentHistory=new Map(current.history.map(entry=>[entry.id,entry]));
+  const history=stored.history.filter(entry=>!oldHistory.has(entry.id)||currentHistory.has(entry.id)).map(entry=>{
+    const prior=oldHistory.get(entry.id),after=currentHistory.get(entry.id);
+    return prior&&after&&!same(prior,after)?after:entry;
+  });
+  const ids=new Set(history.map(entry=>entry.id));
+  for(const entry of current.history)if(!oldHistory.has(entry.id)&&!ids.has(entry.id)){history.push(entry);ids.add(entry.id);}
+  const changed=key=>!same(current[key],previous[key]);
+  const choose=key=>changed(key)?current[key]:(stored[key]??current[key]);
+  const newScenario=changed('scenario');
+  const selections=key=>{
+    if(!changed(key))return newScenario?current[key]:stored[key];
+    if(newScenario||!current[key]||!previous[key])return current[key];
+    const old=new Set(previous[key]),local=new Set(current[key]);
+    return [...new Set([...(stored[key]??previous[key]).filter(id=>!old.has(id)||local.has(id)),...current[key].filter(id=>!old.has(id))])];
+  };
+  const activeHistory=selections('activeHistory').filter(id=>ids.has(id));
+  const activeOfficial=selections('activeOfficial');
+  const inExperiment=new Set(['base',...activeHistory,...activeOfficial.map(id=>'official:'+id)]);
+  const visibleStorms=selections('visibleStorms')?.filter(id=>inExperiment.has(id))??null;
+  const selectedSource=choose('selectedSource');
+  const hour=changed('selectedSource')&&history.find(entry=>entry.id===selectedSource)?.seed.bornAt>choose('hour')
+    ?current.hour:choose('hour');
+  return {
+    version:1,history,activeHistory,activeOfficial,visibleStorms,
+    selectedSource:inExperiment.has(selectedSource)?selectedSource:'base',
+    scenario:choose('scenario'),hour,
+    env:Object.fromEntries(Object.keys(current.env).map(key=>[key,same(current.env[key],previous.env[key])?stored.env[key]:current.env[key]]))
+  };
 }
 export function serializeSession(session,{now=Date.now()}={}){
   return JSON.stringify({format:BACKUP_FORMAT,version:1,exportedAt:new Date(now).toISOString(),session},null,2);

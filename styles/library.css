@@ -134,6 +134,8 @@ body.immersive #stormLibraryButton:hover{border-color:#49636c;color:#fff}
   .library-workflow-display{margin-left:0}
   .library-workflow-display .library-display-tab{width:100%;min-width:0}
   .library-panel{padding:14px 12px}
+  #libraryHistoryPanel{overflow-y:auto;overscroll-behavior:contain}
+  #libraryHistoryList{flex:none;overflow:visible}
   .library-panel-heading{align-items:flex-start;flex-direction:column;gap:9px}
   .library-bulk-actions{width:100%}
   .library-bulk-actions button{flex:1;min-height:44px}
