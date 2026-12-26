@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=06f8dcbeaa3c';
-import {makeLandTest} from './geo.js?v=06f8dcbeaa3c';
+import {clamp} from './rules.js?v=430e4f285216';
+import {makeLandTest} from './geo.js?v=430e4f285216';
 
 export const DEMO_END=48;
 export const DEMO_ROUTE=[

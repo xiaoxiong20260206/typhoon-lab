@@ -1,17 +1,17 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=06f8dcbeaa3c';
-import {summaryName,displayName,asymmetry} from './rules.js?v=06f8dcbeaa3c';
-import {makeLandTest} from './geo.js?v=06f8dcbeaa3c';
-import {experimentNames,localizeNames} from './names.js?v=06f8dcbeaa3c';
-import {PacificMap} from './map.js?v=06f8dcbeaa3c';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=06f8dcbeaa3c';
-import {bindForge} from './forge.js?v=06f8dcbeaa3c';
-import {bindStormLibrary} from './library.js?v=06f8dcbeaa3c';
-import {StormSound,audioPreference} from './sound.js?v=06f8dcbeaa3c';
-import {initShell} from './shell.js?v=06f8dcbeaa3c';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=06f8dcbeaa3c';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=06f8dcbeaa3c';
-import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=06f8dcbeaa3c';
-import {makeCityDemo} from './collapse.js?v=06f8dcbeaa3c';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=430e4f285216';
+import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=430e4f285216';
+import {makeLandTest} from './geo.js?v=430e4f285216';
+import {experimentNames,localizeNames} from './names.js?v=430e4f285216';
+import {PacificMap} from './map.js?v=430e4f285216';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=430e4f285216';
+import {bindForge} from './forge.js?v=430e4f285216';
+import {bindStormLibrary} from './library.js?v=430e4f285216';
+import {StormSound,audioPreference} from './sound.js?v=430e4f285216';
+import {initShell} from './shell.js?v=430e4f285216';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=430e4f285216';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=430e4f285216';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=430e4f285216';
+import {makeCityDemo} from './collapse.js?v=430e4f285216';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -101,7 +101,7 @@ async function init(){
 let theaterAssets,theaterInit;
 function loadTheaterAssets(){
   return theaterAssets??=Promise.all([
-    import('./theater.js?v=06f8dcbeaa3c'),
+    import('./theater.js?v=430e4f285216'),
     get('assets/models.json').catch(()=>({})),
     new Promise((resolve,reject)=>{
       if(window.THREE){resolve();return;}
@@ -172,7 +172,7 @@ function refresh(){
   $('nextName').textContent=`下一名：${names[count%names.length].cn} · 第 ${Math.floor(count/names.length)+1} 轮`;
   $('undoButton').hidden=!state.history.some(entry=>state.activeHistory.has(entry.id));
   const selected=fullFrame.storms.find(s=>s.id===state.selected)||fullFrame.storms[0];
-  $('cinemaReadout').textContent=`${summaryName(selected)} · ${selected.wind.toFixed(1)} m/s · ${selected.pressure} hPa`;
+  $('cinemaReadout').textContent=`${summaryName(selected)} · ${formatWind(selected.wind,selected.infinite)} m/s · ${selected.pressure} hPa`;
   $('theaterCaption').querySelector('strong').textContent=selected.status==='dissipated'?'风暴终将归于平静。':selected.status==='extratropical'?'在北方，成为另一种风暴。':'走近风暴的中心。';
   map.draw();updatePlayback();
   updateLibrary();
@@ -319,7 +319,7 @@ function setCreating(active){
   $('mapHint').textContent=active?'请点击 5°N—28°N 的西北太平洋海面':'点击系统查看 · 滚轮缩放 · 拖动调整视角';
 }
 function createAt(lon,lat,options={}){
-  const wind=options.wind??9,size=options.size??state.env.size,sst=options.sst??state.env.sst,shear=options.shear??state.env.shear;
+  const infinite=options.infinite===true,wind=infinite?75:(options.wind??9),size=options.size??state.env.size,sst=options.sst??state.env.sst,shear=options.shear??state.env.shear;
   let customName=options.nameMode==='auto'?'':cleanCustomName(options.customName);
   if(![lon,lat,wind,size,sst,shear].every(Number.isFinite)||lon<110||lon>165||lat<5||lat>28||wind<1||wind>75||size<.6||size>2||sst<24||sst>32||shear<0||shear>30){toast('请填写有效的海洋位置、风速、海温与风切变。');return false;}
   if(isLand(lon,lat)){toast('系统需要在海面生成，请选择海洋位置。');return false;}
@@ -328,7 +328,7 @@ function createAt(lon,lat,options={}){
     if(isCustomNameTaken(customName,state.history)){toast('这个名称已经属于另一个自建台风，请换一个名称。');return false;}
   }
   state.hour=Math.floor(state.hour);
-  const seed={lon,lat,wind,size,sst,shear,scenario:options.scenario||state.scenario,bornAt:state.hour,customName:customName||undefined};
+  const seed={lon,lat,wind,infinite,size,sst,shear,scenario:options.scenario||state.scenario,bornAt:state.hour,customName:customName||undefined};
   const entry={id:`h${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`,seed,createdAt:Date.now()};
   state.history.push(entry);state.activeHistory.add(entry.id);if(state.visibleStorms)state.visibleStorms.add(entry.id);applySeeds();
   restoreSelectedSource(entry.id);state.playing=false;setCreating(false);rebuild();
@@ -463,7 +463,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=06f8dcbeaa3c');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=430e4f285216');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){

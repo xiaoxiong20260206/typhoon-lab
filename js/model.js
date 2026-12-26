@@ -1,6 +1,6 @@
-import {clamp,describe} from './rules.js?v=06f8dcbeaa3c';
-import {DEFAULT_NAMES} from './names.js?v=06f8dcbeaa3c';
-import {cleanCustomName} from './naming.js?v=06f8dcbeaa3c';
+import {clamp,describe} from './rules.js?v=430e4f285216';
+import {DEFAULT_NAMES} from './names.js?v=430e4f285216';
+import {cleanCustomName} from './naming.js?v=430e4f285216';
 
 export const DEFAULT_ENV=Object.freeze({sst:29.5,shear:9,cold:65,size:1.2});
 export const SCENARIOS=Object.freeze({
@@ -82,6 +82,7 @@ export function simulate(options={}){
   const counters={number:0,name:0},events=[],frames=[];
   const storms=seeds.map((seed,i)=>{
     const bornAt=Math.max(0,Math.floor(seed.bornAt||0)),customName=cleanCustomName(seed.customName),official=seed.kind==='official'?seed.official:null;
+    const infinite=!!seed.infinite;
     return {
       id:i+1,sourceId:typeof seed.sourceId==='string'?seed.sourceId:null,
       invest:official?null:`${90+i%10}W`,number:official?.number||null,
@@ -89,12 +90,12 @@ export function simulate(options={}){
       custom:!!customName&&!official,namedAt:official||customName?bornAt:null,
       bornAt,scenario:seed.scenario||scenario,
       lon:official?official.points[0][1]/10:clamp(seed.lon,102,172),lat:official?official.points[0][2]/10:clamp(seed.lat,3,53),
-      wind:official?official.points[0][3]/10:(seed.wind??9),size:seed.size??env.size,
+      wind:official?official.points[0][3]/10:(infinite?75:(seed.wind??9)),infinite,size:seed.size??env.size,
       sst:official?null:(seed.sst??env.sst),shear:official?null:(seed.shear??env.shear),
-      pressure:official?official.points[0][4]:Math.round(1010-0.031*(seed.wind??9)**2-((seed.size??env.size)-1)*4),
+      pressure:official?official.points[0][4]:infinite?870:Math.round(1010-0.031*(seed.wind??9)**2-((seed.size??env.size)-1)*4),
       status:'tropical',retired:false,officialCursor:0,
       onLand:false,landHours:0,exAt:null,dissipatedAt:null,peak:official?official.points[0][3]/10:(seed.wind??9),age:0,
-      cloudOpacity:1,cause:official?'官方历史台风：按 IBTrACS 最佳路径重放。':'暖海上的对流正在组织，尚未达到命名标准。',
+      cloudOpacity:1,cause:official?'官方历史台风：按 IBTrACS 最佳路径重放。':infinite?'虚构无限级风暴：使用 75 m/s 有限视听代理。':'暖海上的对流正在组织，尚未达到命名标准。',
       official:official?{...official,points:official.points}:null
     };
   });
@@ -117,6 +118,11 @@ export function simulate(options={}){
       if(land&&!s.onLand)event(events,hour,s,`中心登陆（${s.lat.toFixed(1)}°N，${s.lon.toFixed(1)}°E），开始受陆地影响`);
       if(!land&&s.onLand)event(events,hour,s,'中心重新入海，重新评估海温与风切变');
       s.onLand=land;s.landHours=land?s.landHours+1:0;
+      if(s.infinite){
+        s.status='tropical';s.wind=75;s.peak=75;s.pressure=870;
+        s.cause='虚构无限级风暴：界面显示 ∞，画面使用 75 m/s 有限视听代理。';
+        identify(s,counters,names,hour,events);continue;
+      }
       const coldFront=40-env.cold*0.075;
       if(s.status==='tropical'&&s.lat>=coldFront&&env.cold>=20&&s.wind>=10.8){
         s.status='extratropical';s.retired=true;s.exAt=hour;

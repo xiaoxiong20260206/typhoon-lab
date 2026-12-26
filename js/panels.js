@@ -1,5 +1,5 @@
-import {beaufort,describe,summaryName,ringRadii,weatherAt} from './rules.js?v=06f8dcbeaa3c';
-import {PLACES} from './geo.js?v=06f8dcbeaa3c';
+import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=430e4f285216';
+import {PLACES} from './geo.js?v=430e4f285216';
 
 export const $=id=>document.getElementById(id);
 export const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,8 +12,8 @@ export function updatePanels(run,hour,selected,onSelect){
   set('stormEnglish',s.name?.en.toUpperCase()||(s.number?'TROPICAL DEPRESSION':'TROPICAL DISTURBANCE'));
   set('stormCategory',cat.name);$('stormCategory').style.color=cat.color;
   set('stormNumber',`${s.number||s.invest}${s.retired?' · 停编':''}`);
-  set('windLevel',s.status==='dissipated'?'—':`${beaufort(s.wind)}${beaufort(s.wind)>=18?'+':''}`);
-  $('windSpeed').innerHTML=`${s.wind.toFixed(1)}<small>m/s</small>`;
+  set('windLevel',s.status==='dissipated'?'—':s.infinite?'∞':`${beaufort(s.wind)}${beaufort(s.wind)>=18?'+':''}`);
+  $('windSpeed').innerHTML=`${formatWind(s.wind,s.infinite)}<small>m/s</small>`;
   $('pressure').innerHTML=`${s.pressure}<small>hPa</small>`;
   set('stormLocation',`${s.lat.toFixed(1)}°N / ${s.lon.toFixed(1)}°E`);
   set('surfaceState',s.status==='dissipated'?'已消散':s.onLand?'陆地上':'海上');

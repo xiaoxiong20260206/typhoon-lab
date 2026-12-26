@@ -1,4 +1,4 @@
-import {cleanCustomName} from './naming.js?v=06f8dcbeaa3c';
+import {cleanCustomName} from './naming.js?v=430e4f285216';
 
 export const SESSION_KEY='typhoon-lab-session-v1';
 export const BACKUP_KEY=`${SESSION_KEY}-backup`;
@@ -14,8 +14,8 @@ function normalizeSeed(seed){
   const lon=Number(seed.lon),lat=Number(seed.lat),wind=Number(seed.wind??9),size=Number(seed.size??1.2),
     sst=Number(seed.sst??29.5),shear=Number(seed.shear??9),bornAt=Math.floor(Number(seed.bornAt??0));
   if(!finite(lon,110,165)||!finite(lat,5,28)||!finite(wind,1,75)||!finite(size,.6,2)||!finite(sst,24,32)||!finite(shear,0,30)||!finite(bornAt,0,2000))return null;
-  const customName=cleanCustomName(seed.customName);
-  return {lon,lat,wind,size,sst,shear,bornAt,scenario:['recurve','landfall','ocean'].includes(seed.scenario)?seed.scenario:undefined,customName:customName||undefined};
+  const customName=cleanCustomName(seed.customName),infinite=seed.infinite===true;
+  return {lon,lat,wind,size,sst,shear,bornAt,infinite,scenario:['recurve','landfall','ocean'].includes(seed.scenario)?seed.scenario:undefined,customName:customName||undefined};
 }
 function normalizeHistory(value){
   if(!Array.isArray(value))return [];
