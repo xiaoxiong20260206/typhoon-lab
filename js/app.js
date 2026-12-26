@@ -1,15 +1,16 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=3769e21e7c64';
-import {summaryName,displayName,asymmetry} from './rules.js?v=3769e21e7c64';
-import {makeLandTest} from './geo.js?v=3769e21e7c64';
-import {localizeNames} from './names.js?v=3769e21e7c64';
-import {PacificMap} from './map.js?v=3769e21e7c64';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=3769e21e7c64';
-import {bindForge} from './forge.js?v=3769e21e7c64';
-import {bindStormLibrary} from './library.js?v=3769e21e7c64';
-import {StormSound,audioPreference} from './sound.js?v=3769e21e7c64';
-import {initShell} from './shell.js?v=3769e21e7c64';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=3769e21e7c64';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=3769e21e7c64';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=c873c28d8d41';
+import {summaryName,displayName,asymmetry} from './rules.js?v=c873c28d8d41';
+import {makeLandTest} from './geo.js?v=c873c28d8d41';
+import {experimentNames,localizeNames} from './names.js?v=c873c28d8d41';
+import {PacificMap} from './map.js?v=c873c28d8d41';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=c873c28d8d41';
+import {bindForge} from './forge.js?v=c873c28d8d41';
+import {bindStormLibrary} from './library.js?v=c873c28d8d41';
+import {StormSound,audioPreference} from './sound.js?v=c873c28d8d41';
+import {initShell} from './shell.js?v=c873c28d8d41';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=c873c28d8d41';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=c873c28d8d41';
+import {bindJapanDemo,japanStorm,japanDamage,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=c873c28d8d41';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -74,11 +75,11 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=3769e21e7c64').catch(()=>{}); // initTheater handles fallback
+  if(use3D)import('./theater.js?v=c873c28d8d41').catch(()=>{}); // initTheater handles fallback
   const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
     get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
-  names=localizeNames(nameData);isLand=makeLandTest(land.polygons);
+  names=experimentNames(localizeNames(nameData));isLand=makeLandTest(land.polygons);
   const officialIds=new Set(officialStorms.map(storm=>storm.id));
   for(const id of state.activeOfficial)if(!officialIds.has(id))state.activeOfficial.delete(id);
   map=new PacificMap($('mapCanvas'),land.polygons,isLand);
@@ -96,7 +97,7 @@ async function init(){
 }
 async function initTheater(polygons=map.polygons){
   try{
-    const {StormTheater}=await import('./theater.js?v=3769e21e7c64');
+    const {StormTheater}=await import('./theater.js?v=c873c28d8d41');
     theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
     theater.game.sound=sound;
     theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
@@ -341,6 +342,38 @@ function bind(){
     shanghai:['2024253N11148',121.49,31.24,2024],infa:['2021197N17135',121.49,31.24,2021]
   };
   let siteRequest=0;
+  let returnToJapan2D=false;
+  const japanDemo=bindJapanDemo(map.polygons,{
+    onOpen:()=>{shell.close();state.playing=false;setCreating(false);updatePlayback();},
+    onTokyo:async(hour,close)=>{
+      const was3D=map.render3D;
+      if(!theater)await initTheater();
+      if(!theater||theater.failed)return false;
+      if(!$('japanDemo').open){
+        if(!was3D&&theater.active)set3D(false);
+        return false;
+      }
+      if(!theater.active)set3D(true);
+      const [,lon,lat]=JAPAN_SITES.find(([name])=>name==='东京湾');
+      const frames=Array.from({length:DEMO_END+1},(_,time)=>({storms:[japanStorm(time)]}));
+      const storm=frames[0].storms[0];
+      returnToJapan2D=!was3D;
+      close();
+      theater.enterGame({frames,storm,ids:new Set([storm.sourceId]),point:{lon,lat},hour,fiction:true,
+        collapseAt:time=>japanDamage(time,lon,lat)});
+      theater.game.camera(1);
+      return true;
+    }
+  });
+  const leaveSite=()=>{
+    if(!theater?.game.active)return;
+    const {site,hour}=theater.game;
+    theater.exitGame();
+    if(site.fiction){
+      if(returnToJapan2D&&theater.active)set3D(false);
+      japanDemo.open(hour);
+    }
+  };
   async function openSite(example=null,point=null){
     const request=++siteRequest;
     if(example&&!officialStorms.length){
@@ -390,7 +423,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=3769e21e7c64');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=c873c28d8d41');
       const boards={score:[],wind:[],count:[],impact:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
@@ -437,7 +470,7 @@ function bind(){
     theater?.exitGame();state.playing=false;updatePlayback();setCreating(false);
     map.pickSite=p=>openSite(false,{...p,hour});toast('选择观测位置 · Esc 取消');
   };
-  $('gameExit').addEventListener('click',()=>{theater?.exitGame();});
+  $('gameExit').addEventListener('click',leaveSite);
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
   let activation;
   function activateSound(explicit=false){
@@ -513,8 +546,12 @@ function bind(){
   $('namesButton').addEventListener('click',()=>{const used=run.frames[Math.floor(state.hour)].storms.filter(s=>s.name&&!s.custom&&!s.official).map(s=>s.name.en);renderNames(names,used);$('namesDialog').showModal();});
   $('closeNames').addEventListener('click',()=>$('namesDialog').close());
   document.addEventListener('keydown',e=>{
+    if($('japanDemo').open)return;
     if(dialog.open)return;
-    if(theater?.game.active){if(e.key==='Escape'&&!$('stationDialog').open)theater.exitGame();return;}
+    if(theater?.game.active){
+      if(e.key==='Escape'&&!$('stationDialog').open){e.preventDefault();leaveSite();}
+      return;
+    }
     if(e.key==='Escape')map.pickSite=null;
     if(e.key==='Escape'){
       setCreating(false);

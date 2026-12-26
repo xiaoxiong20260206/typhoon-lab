@@ -1,0 +1,28 @@
+#japanDemoButton{width:100%;margin-top:8px;color:#ffd5ad;border-color:#795a4c}
+#japanDemo{width:min(1000px,94vw);max-height:92dvh;padding:16px;background:#11212a;border-color:#5b696d}
+#japanDemo h2{margin:2px 0 0}
+#japanDemo .dialog-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+#japanDemo button{min-height:36px;border:1px solid #607479;padding:4px 10px}
+#japanDemo .dialog-heading button{min-width:40px}
+.japan-demo-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(175px,25%);gap:14px}
+#japanDemoMap{display:block;width:100%;height:auto;background:#071822;border:1px solid #47606b;border-radius:7px}
+.japan-demo-peak,#japanDemoPhase{margin:0}
+.japan-demo-peak strong{font-size:1.8rem;line-height:1;color:#ffbe92}
+#japanDemoPhase{font-weight:700;color:#ffcc9f}
+#japanDemoSites{display:grid;gap:3px;list-style:none;margin:8px 0;padding:0;font-size:.86rem}
+#japanDemoSites li{display:flex;justify-content:space-between;gap:4px;border-bottom:1px solid #31434b}
+#japanDemoSites strong{color:#b1e4de;white-space:nowrap}
+#japanDemoSites [data-level=damaging] strong{color:#ffd394}
+#japanDemoSites [data-level=destroyed] strong,#fictionBadge{color:#ffad97}
+.japan-demo-controls{display:grid;grid-template-columns:auto minmax(0,1fr) 7ch;align-items:center;gap:8px;margin-top:9px}
+.japan-demo-controls input{width:100%;accent-color:#ffb080}
+#japanDemoTime{font-variant-numeric:tabular-nums;text-align:right}
+#japanDemoNotice{color:#c7d3d6;margin:8px 0 0;font-size:.82rem}
+#fictionBadge{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:4px 10px;background:#0c1c26ed;border-radius:5px;white-space:nowrap;pointer-events:none}
+@media(max-width:600px){
+  .japan-demo-layout{grid-template-columns:1fr;gap:6px}
+  #japanDemo{padding:10px}
+  #japanDemo button{min-height:44px}
+  #japanDemoSites{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+  #fictionBadge{top:auto;bottom:75px}
+}

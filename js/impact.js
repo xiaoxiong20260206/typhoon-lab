@@ -1,8 +1,8 @@
-import {clamp} from './rules.js?v=3769e21e7c64';
-import {model} from './world.js?v=3769e21e7c64';
-import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=3769e21e7c64';
-import {cityDetail} from './city-detail.js?v=3769e21e7c64';
-import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=3769e21e7c64';
+import {clamp} from './rules.js?v=c873c28d8d41';
+import {model} from './world.js?v=c873c28d8d41';
+import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=c873c28d8d41';
+import {cityDetail} from './city-detail.js?v=c873c28d8d41';
+import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=c873c28d8d41';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -803,7 +803,7 @@ export function buildScene(T,models){
     const fineView=m.cam===1||m.cam===6;
     const lowDetail=m.theater.quality==='low';
     if(balconies){
-      balconies.visible=fineView&&!lowDetail;
+      balconies.visible=fineView&&!lowDetail&&!v.collapse;
       if(balconyRegion!==m.region){
         balconyRegion=m.region;
         const placements=balconyPlacements(m.region==='上海 · 黄浦江',m.region==='东京湾');
@@ -814,6 +814,7 @@ export function buildScene(T,models){
     let fineCars=0;
     const pilot=land&&m.region===PILOT_REGION;
     sh.visible=pilot;tokyo.visible=m.region==='东京湾';
+    tokyo.scale.y=1-.86*(v.collapse||0)**2;
     junction.group.visible=pilot;
     water.bridge.value=tokyo.visible?1:0;
     city.visible=land;inland.visible=!m.coast;
@@ -893,7 +894,7 @@ export function buildScene(T,models){
         });
       }
     }
-    let fallen=0,broken=0,windowsBroken=0,snapped=0;
+    let fallen=0,broken=0,windowsBroken=0,snapped=0,collapsed=0;
     for(const zone of zones)zone.bend=0;
     for(const {pole,damage,j,side,limit} of cars){
       const direction=damage.get(v.area)?.direction??v.dir;
@@ -938,19 +939,24 @@ export function buildScene(T,models){
       foundation.visible=!pilot||z!==JUNCTION_Z||Math.abs(x)>30;
       if(canopy)canopy.visible=!reserved;
       if(reserved)continue;
-      const height=h*roofHeightScale(sh.visible,tokyo.visible);
+      const failure=clamp(((v.collapse||0)-(.25+(limit-23)*.012))/.34,0,1);
+      const height=h*roofHeightScale(sh.visible,tokyo.visible)*(1-.91*failure);
+      if(failure>.85)collapsed++;
       base.scale.y=height;
       base.position.y=1.5+height*.5;
+      base.rotation.z=failure*.09*Math.sin(x+z);
       roof.position.y=1.6+height;
+      roof.rotation.z=failure*.22*Math.cos(x-z);
       const age=m.hour-start;
       if(canopy){
-        const sag=clamp(age/.27,0,1);
+        const sag=Math.max(failure,clamp(age/.27,0,1));
+        canopy.visible=failure<.9;
         canopy.rotation.x=.09+sag*(.35+.32*Math.abs(Math.sin(x+z)));
         canopy.rotation.z=Math.sign(x)*(.09+.4*sag+stress*(.05+.19*sag)*Math.sin(t*8+z));
         if(sag>0&&!canopy.userData.loose)hit('metal',x,z);
         canopy.userData.loose=sag>0;
       }
-      if(age>0)broken++;
+      if(age>0||failure>0)broken++;
       panes.forEach((face,n)=>{
         const was=face.visible;
         const elapsed=m.hour-(damage.get(v.area)?.breaks[n]??Infinity);
@@ -967,7 +973,7 @@ export function buildScene(T,models){
         if(face.visible)windowsBroken++;
       });
       // A loose edge flutters before the sheet tears away. Equipment stays anchored.
-      const k=clamp((age-.23)/.62,0,1);
+      const k=Math.max(failure,clamp((age-.23)/.62,0,1));
       if(k===1&&!panel.userData.landed)hit('metal',panel.position.x,panel.position.z);
       panel.userData.landed=k===1;
       const lift=clamp(age/.23,0,1)*(1-k)*(.46+.23*stress*Math.sin(9*t+x));
@@ -1160,6 +1166,7 @@ export function buildScene(T,models){
     renderer.shadowMap.enabled=shadow;
     m.cityGeometry={fineCars,sidewalk:land?detailSet?.sidewalk||0:0,planters:land?detailSet?.planters||0:0,
       balconies:land&&balconies?.visible?detailSet.balconies:0};
-    return {trees:land?fallen:0,roofs:land?broken:0,windows:land?windowsBroken:0,snapped:land?snapped:0};
+    return {trees:land?fallen:0,roofs:land?broken:0,windows:land?windowsBroken:0,snapped:land?snapped:0,
+      collapsed:land?collapsed:0};
   };
 }

@@ -16,5 +16,10 @@ export const CHINESE_NAMES=Object.freeze({
   Sanvu:'珊瑚',Mawar:'玛娃',Guchol:'古超',Talim:'泰利',Khanun:'卡努',Lan:'兰恩'
 });
 // Defaults allow model tests without browser fetch; app replaces this with all 140 names.
-export const DEFAULT_NAMES=Object.freeze(['Damrey','Tianma','Kirogi','Yun-yeung','Koinu','Bolaven'].map(en=>Object.freeze({en,cn:CHINESE_NAMES[en]})));
+export const FIRST_EXPERIMENT_NAME='Jelawat';
+export const DEFAULT_NAMES=Object.freeze([FIRST_EXPERIMENT_NAME,'Tirou','Maliksi','Gaemi','Prapiroon','Maria'].map(en=>Object.freeze({en,cn:CHINESE_NAMES[en]||en})));
 export function localizeNames(data){return Object.freeze(data.names.map(n=>Object.freeze({...n,cn:CHINESE_NAMES[n.en]||n.en})));}
+export function experimentNames(names){
+  const start=names.findIndex(name=>name.en===FIRST_EXPERIMENT_NAME);
+  return start>0?Object.freeze([...names.slice(start),...names.slice(0,start)]):names;
+}

@@ -1,11 +1,11 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=3769e21e7c64';
-import {buildScene} from './impact.js?v=3769e21e7c64';
-import {PLACES} from './geo.js?v=3769e21e7c64';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=3769e21e7c64';
-import {CommentaryPlayback,commentaryCue} from './commentary.js?v=3769e21e7c64';
-import {audioPreference} from './sound.js?v=3769e21e7c64';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=c873c28d8d41';
+import {buildScene} from './impact.js?v=c873c28d8d41';
+import {PLACES} from './geo.js?v=c873c28d8d41';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=c873c28d8d41';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=c873c28d8d41';
+import {audioPreference} from './sound.js?v=c873c28d8d41';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=3769e21e7c64';
+import {distance,radiusAt,windRings} from './rules.js?v=c873c28d8d41';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -47,6 +47,19 @@ export function overlap(hits,wind,rain){
   const support=weights[1]+.4*extra;
   return {count:sources.length,load:Math.min(1,support/2.5),
     score:Math.sqrt(support*(wind/30+Math.log1p(rain/25)))};
+}
+
+export function structuralGust(hits,wind){
+  let energy=0,strongest=0,count=0;
+  for(const hit of hits){
+    if(hit.wind<17)continue;
+    energy+=hit.wind**2;
+    strongest=Math.max(strongest,hit.wind);
+    count++;
+  }
+  if(count<2)return wind;
+  const extra=Math.max(0,energy-strongest**2);
+  return Math.max(wind,Math.min(strongest*1.4,Math.sqrt(strongest**2+.55*extra)));
 }
 
 // Illustrative exposure, using the same loads as the street scene.
@@ -117,16 +130,17 @@ export function observe(frames,ids,storm,point,isLand){
     accum+=interval;
     lastRain=rain;
     total=point?total*.88+interval:rain*3;
+    const gust=point?structuralGust(hits,wind):wind;
     // Dimensionless exposure indices for the illustrative street, not measured depths.
     if(point){
-      if(junction)junction=junctionRunoff(junction,interval,wind);
+      if(junction)junction=junctionRunoff(junction,interval,gust);
       soil=clamp(soil*.976+interval/340,0,1);
       pond=Math.max(0,pond*.962+interval*(.48+.52*soil)-5);
-      fatigue=fatigue*.94+Math.max(0,wind-17)**2/650;
+      fatigue=fatigue*.94+Math.max(0,gust-17)**2/650;
     }
-    treeLoad=Math.max(treeLoad,wind*(1+.18*soil));
-    roofLoad=Math.max(roofLoad,wind+Math.min(5,fatigue));
-    gridStress=Math.max(wind,gridStress-(wind<12&&pond<30?1.5:0));
+    treeLoad=Math.max(treeLoad,gust*(1+.18*soil));
+    roofLoad=Math.max(roofLoad,gust+Math.min(5,fatigue));
+    gridStress=Math.max(gust,gridStress-(gust<12&&pond<30?1.5:0));
     return {area,wind,rain,peak,total,treeLoad,roofLoad,pond,lon,lat,land,coast,hits,dir,eye,swell,accum,gridStress,junction,
       grade:target?describe(target).name:'待生成',pressure:target?.pressure,
       overlap:overlap(hits,wind,rain),terrain:coast?.5:land||point?.name?1:0,status:target?.status};
@@ -295,6 +309,9 @@ export class StormGame{
  enter(site){
    this.render??=buildScene(this.theater.T,this.map.models);
    this.flashTime=null;this.nextFlash=0;this.site=site;this.hour=site.hour;this.active=true;this.play=!!site.example;this.camera(0);
+   $('fictionBadge').hidden=!site.fiction;
+   $('siteLocations').hidden=!!site.fiction;
+   $('gameExit').textContent=site.fiction?'返回日本全域':'返回地图';
    this.station=null;
    this.configure(site.point);
    if(site.point?.island)this.camera(2);
@@ -559,6 +576,7 @@ export class StormGame{
    writeLabel('siteRate',rate+'×');
    writeLabel('liveCue',this.auto?highlightAt(this.cues,this.hour).label:'');
    const v={};
+   v.collapse=this.site.collapseAt?.(this.hour)??0;
    v.gridStress=a.gridStress+f*(b.gridStress-a.gridStress);
    v.cross=a.hits[1];
    v.overlap=a.overlap.load+f*(b.overlap.load-a.overlap.load);
@@ -580,7 +598,7 @@ export class StormGame{
    writeLabel('sitePhase',phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级')+
      (v.junctionStage?' · '+v.junctionStage:''));
    const {storm,example,ids}=this.site;
-   $('siteTitle').textContent=this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
+   $('siteTitle').textContent=this.site.fiction?'东京湾 · 虚构 '+displayName(storm):this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
      (this.region||this.station?.name||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
    if(this.chips.size&&this.stripHour!==i){
      this.stripHour=i;
@@ -615,12 +633,13 @@ export class StormGame{
    }
    this.swell=v.swell;
    this.narrate();
-   writeLabel('localWind',v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
-   writeLabel('damage',this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs:this.follow?'':' · 外海'));
+   writeLabel('localWind',(this.site.fiction?'渲染值 · ':'')+v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
+   writeLabel('damage',this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs+
+     (this.site.fiction?' · 坍塌 '+this.damage.collapsed:''):this.follow?'':' · 外海'));
    writeLabel('localTime','+'+this.hour.toFixed(1)+'h');
    $('localHour').value=this.hour;
    writeLabel('localPlay',this.play?'暂停':this.hour>=this.end?'重播':'播放');
-   if(finishing&&this.hour===this.end&&!this.follow&&!$('stationDialog').open)this.compare();
+   if(finishing&&this.hour===this.end&&!this.follow&&!this.site.fiction&&!$('stationDialog').open)this.compare();
    this.notify();
  }
  get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,pond:this.pond,region:this.region,city:this.city,cityGeometry:this.cityGeometry,junction:this.junction};}

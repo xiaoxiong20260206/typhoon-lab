@@ -6,26 +6,27 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/base.css?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/layout.css?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/compact.css?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/forge.css?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/theater.css?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/immersive.css?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/library.css?v=3769e21e7c64">
-  <link rel="stylesheet" href="styles/polish.css?v=3769e21e7c64">
-  <link rel="preload" as="fetch" crossorigin href="assets/land.json?v=3769e21e7c64">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=3769e21e7c64">
-  <link rel="preload" as="fetch" crossorigin href="assets/models.json?v=3769e21e7c64">
-  <script defer src="assets/vendor/three.min.js?v=3769e21e7c64"></script>
-  <script type="module" src="js/app.js?v=3769e21e7c64"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/base.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/layout.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/compact.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/forge.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/theater.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/immersive.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/library.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/polish.css?v=c873c28d8d41">
+  <link rel="stylesheet" href="styles/japan-demo.css?v=c873c28d8d41">
+  <link rel="preload" as="fetch" crossorigin href="assets/land.json?v=c873c28d8d41">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=c873c28d8d41">
+  <link rel="preload" as="fetch" crossorigin href="assets/models.json?v=c873c28d8d41">
+  <script defer src="assets/vendor/three.min.js?v=c873c28d8d41"></script>
+  <script type="module" src="js/app.js?v=c873c28d8d41"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=3769e21e7c64" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=c873c28d8d41" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v7.17.1</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v7.18.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -40,6 +41,7 @@
           <button data-scenario="landfall" class="scenario" aria-pressed="false"><span class="route-icon">↖</span><span><b>西行登陆</b><small>穿过暖海，走向陆地</small></span><span class="choice-dot"></span></button>
           <button data-scenario="ocean" class="scenario" aria-pressed="false"><span class="route-icon">∿</span><span><b>海上生命周期</b><small>从远海生成，到逐渐消散</small></span><span class="choice-dot"></span></button>
         </div>
+        <button id="japanDemoButton" class="create-button" type="button" aria-haspopup="dialog">∞ 日本极限风暴</button>
       </section>
       <section class="control-section environment">
         <div class="section-heading"><h3>环境实验</h3><span>ENVIRONMENT</span></div>
@@ -61,7 +63,7 @@
         <div class="section-heading"><h3>实验中的系统</h3><span id="systemCount">1 个</span></div>
         <div id="systemList"></div>
         <small id="systemListHint" class="system-list-hint" hidden>↕ 滚动列表查看所有系统，地图不隐藏系统</small>
-        <p id="nextName" class="next-name">下一名：达维 · 第 1 轮</p>
+        <p id="nextName" class="next-name">下一名：杰拉华 · 第 1 轮</p>
         <button id="forgeButton" class="create-button forge-button">＋ 台风工坊 · 自己创造</button>
         <button id="createButton" class="create-button">＋ 在海面生成扰动</button>
         <button id="undoButton" class="text-button undo" hidden>撤销上一个系统</button>
@@ -102,7 +104,7 @@
             <details name="observation"><summary>镜头视角</summary>
               <nav><button data-cam="0">全景</button><button data-cam="1">街道</button><button id="windowView" data-cam="6" hidden>窗边</button><button data-cam="2">海岸</button><button data-cam="3">迎风</button><button data-cam="4">仰望</button><button data-cam="5">巡航</button></nav>
             </details>
-            <details name="observation"><summary>地点与台风</summary>
+            <details id="siteLocations" name="observation"><summary>地点与台风</summary>
               <nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button></nav><nav id="cityScenes"><button id="findOverlap">叠加推荐</button><button id="tokyoStation">东京湾 · 全部</button><button id="shanghaiStation">上海 · 全部</button><button id="shanghai">上海 · 贝碧嘉</button><button id="infa">上海 · 烟花</button><button id="japan">东京 · 海贝思</button><button id="faxai">东京 · 法茜</button></nav>
             </details>
             <details name="observation"><summary>实况与雷达</summary>
@@ -123,6 +125,7 @@
             <small>场景与灾损为模拟，非实景</small>
           </div>
         </section>
+        <small id="fictionBadge" hidden>虚构演示 · 峰值设定 ∞</small>
         <dialog id="stationDialog" aria-label="台风观测对比">
           <form method="dialog"><strong id="reportTitle"></strong><button>关闭</button></form>
           <p id="stationNote"></p><section id="stationRows"></section>
@@ -176,6 +179,27 @@
   </footer>
   <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="workspaceDrawer" aria-labelledby="drawerTitle"><div class="drawer-heading"><h2 id="drawerTitle">实验</h2><button id="drawerClose" aria-label="关闭面板">×</button></div><div id="drawerBody"></div></dialog>
+  <dialog id="japanDemo" aria-labelledby="japanDemoTitle">
+    <form method="dialog" class="dialog-heading">
+      <div><span class="section-kicker">虚构演示 · FICTIONAL SCENARIO</span><h2 id="japanDemoTitle">杰拉华 · 日本极限风暴</h2></div>
+      <button aria-label="关闭极限风暴演示" autofocus>×</button>
+    </form>
+    <div class="japan-demo-layout">
+      <canvas id="japanDemoMap" width="640" height="470" role="img" aria-label="台风从南向北横扫日本，陆地由灰绿变为深红，表示虚构灾损累积"></canvas>
+      <section aria-label="地区灾损概况">
+        <p class="japan-demo-peak">风暴峰值 <strong>∞</strong></p>
+        <p id="japanDemoPhase"></p>
+        <ul id="japanDemoSites"></ul>
+        <button id="japanDemoTokyo" type="button">进入东京湾 3D 近景 ↗</button>
+      </section>
+    </div>
+    <div class="japan-demo-controls">
+      <button id="japanDemoPlay" type="button">播放</button>
+      <input id="japanDemoHour" type="range" min="0" max="48" step=".1" value="0" aria-label="日本极限风暴回放时刻">
+      <output id="japanDemoTime" for="japanDemoHour">+0.0 h</output>
+    </div>
+    <p id="japanDemoNotice" role="status">深红表示演示设定中的毁灭；地区读数不代表现实损失。∞ 是剧情设定，3D 使用有限的渲染读数。</p>
+  </dialog>
   <dialog id="stormLibraryDialog" class="storm-library" aria-labelledby="libraryTitle">
     <header class="library-heading">
       <div><span class="section-kicker">STORM LIBRARY</span><h2 id="libraryTitle">台风实验台</h2><p>先选台风加入实验，再单独决定地图上展示哪些。</p></div>
@@ -250,11 +274,11 @@
       </div>
       <p id="forgeNameHint" class="forge-name-hint">已为你准备默认名称，可直接修改；自定义名称不占用官方 140 名命名表。</p>
       <p id="forgePreview" class="forge-preview" aria-live="polite"></p>
-      <p class="forge-note">海温与风切变只属于这一个自建台风；北部冷空气继续使用实验台的正常背景值。自动命名按固定命名表领取；未命名就消散不占用名字，140 名用完从达维开始下一轮。气压随强度估算，不与风速固定对应。</p>
+      <p class="forge-note">海温与风切变只属于这一个自建台风；北部冷空气继续使用实验台的正常背景值。自动命名从杰拉华开始并按表循环；未命名就消散不占用名字，达维等 140 名均保留。气压随强度估算，不与风速固定对应。</p>
       <p id="forgeError" role="alert"></p>
       <div class="forge-actions"><button id="forgePick" type="button">在地图上选位置</button><button id="forgeSubmit" type="submit">创建这个系统 →</button></div>
     </form>
   </dialog>
-  <dialog id="namesDialog"><div class="dialog-heading"><div><span class="section-kicker">OFFICIAL NAMING LIST</span><h2>西北太平洋固定命名表</h2></div><button id="closeNames" aria-label="关闭命名表">×</button></div><p>JMA 2026 版 · 共 140 个名字，按表序循环。达到热带风暴级才由表序命名。官方表不可编辑；工坊的自定义名称只标记你创建的系统，不占表、不改表。实验从表首开始，不代表真实年份的命名进度。中文未收录的名称保留官方英文。</p><div id="nameTable" class="name-table"></div><a href="https://www.jma.go.jp/jma/jma-eng/jma-center/rsmc-hp-pub-eg/tyname.html" target="_blank" rel="noreferrer">查看 JMA 官方来源 ↗</a></dialog>
+  <dialog id="namesDialog"><div class="dialog-heading"><div><span class="section-kicker">EXPERIMENT NAMING ORDER</span><h2>西北太平洋实验命名顺序</h2></div><button id="closeNames" aria-label="关闭命名表">×</button></div><p>保留 JMA 2026 版全部 140 个名字。实验从杰拉华（Jelawat）开始，沿原顺序循环，达维、天马等名字仍在表中。达到热带风暴级才分配名字；自定义名称不占用名额。此顺序不代表真实年份的命名进度。</p><div id="nameTable" class="name-table"></div><a href="https://www.jma.go.jp/jma/jma-eng/jma-center/rsmc-hp-pub-eg/tyname.html" target="_blank" rel="noreferrer">查看 JMA 官方来源 ↗</a></dialog>
 </body>
 </html>
