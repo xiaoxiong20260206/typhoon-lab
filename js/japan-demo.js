@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=d825d166a298';
-import {makeLandTest} from './geo.js?v=d825d166a298';
+import {clamp} from './rules.js?v=486b3802cd79';
+import {makeLandTest} from './geo.js?v=486b3802cd79';
 
 export const DEMO_END=48;
 export const DEMO_ROUTE=[
@@ -115,7 +115,7 @@ function mapRenderer(canvas,polygons,{landfall,arrivalHour,damageAt}){
     let scar='#37534e';
     if(landfall&&hour>landfall.hour){
       scar=ctx.createLinearGradient(...gradientPoint(hour-duration),...gradientPoint(hour));
-      scar.addColorStop(0,'#732638');scar.addColorStop(.45,'#b34b43');scar.addColorStop(.8,'#ad704a');
+      scar.addColorStop(0,'#66385e');scar.addColorStop(.45,'#a25d86');scar.addColorStop(.8,'#ad776b');
       scar.addColorStop(1,'#37534e');
     }
     ctx.fillStyle=scar;ctx.fill(paths.japan,'evenodd');

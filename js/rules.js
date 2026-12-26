@@ -42,6 +42,7 @@ export function weatherAt(s,lon,lat){
   return {wind:wind<0.25?0:wind,rain:rain<0.1?0:rain};
 }
 export function describe(s){
+  if(s.officialEnded)return {name:'历史档案结束',code:'END',color:'#7f8983'};
   if(s.status==='dissipated')return {name:'已消散',code:'END',color:'#7f8983'};
   if(s.status==='extratropical')return {name:'温带气旋',code:'EX',color:'#b9adcf'};
   if(s.infinite)return INTENSITIES.at(-1);

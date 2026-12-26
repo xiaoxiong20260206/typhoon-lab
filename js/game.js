@@ -1,25 +1,16 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=d825d166a298';
-import {buildScene} from './impact.js?v=d825d166a298';
-import {PLACES} from './geo.js?v=d825d166a298';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=d825d166a298';
-import {CommentaryPlayback,commentaryCue} from './commentary.js?v=d825d166a298';
-import {audioPreference} from './sound.js?v=d825d166a298';
-import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=d825d166a298';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=486b3802cd79';
+import {buildScene} from './impact.js?v=486b3802cd79';
+import {PLACES} from './geo.js?v=486b3802cd79';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=486b3802cd79';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=486b3802cd79';
+import {audioPreference} from './sound.js?v=486b3802cd79';
+import {sourceNote} from './provenance.js?v=486b3802cd79';
+import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=486b3802cd79';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=d825d166a298';
+import {distance,radiusAt,windRings} from './rules.js?v=486b3802cd79';
+import {combineWind,overlap,structuralGust,impactIndex} from './model-effects.js?v=486b3802cd79';
+export {combineWind,overlap,structuralGust,impactIndex};
 
-// Experimental station blend: weight by wind energy, cap reinforcement at 25%.
-export function combineWind(hits,previous=0){
-  let x=0,z=0,total=0,max=0;
-  for(const h of hits){
-    const weight=h.wind*h.wind;
-    x+=weight*Math.cos(h.dir);z+=weight*Math.sin(h.dir);
-    total+=weight;max=Math.max(max,h.wind);
-  }
-  if(!total||Math.hypot(x,z)<1e-8)return {wind:0,dir:previous};
-  if(hits.length===1)return {wind:max,dir:hits[0].dir};
-  return {wind:Math.min(max*1.25,Math.sqrt(total))*Math.hypot(x,z)/total,dir:Math.atan2(z,x)};
-}
 function district(lon,lat){
   if(Math.hypot(lon-121.49,lat-31.24)<.15)return PILOT_REGION;
   if(Math.hypot(lon-139.75,lat-35.62)<.15)return '东京湾';
@@ -40,34 +31,6 @@ function writeLabel(id,text){
   if(node.textContent!==text)node.textContent=text;
 }
 
-export function overlap(hits,wind,rain){
-  const sources=hits.filter(h=>h.wind>=10||h.rain>=5);
-  if(sources.length<2)return {score:0,load:0,count:sources.length};
-  const weights=sources.map(h=>Math.hypot(h.wind/30,h.rain/25)).sort((a,b)=>b-a);
-  const extra=weights.slice(1).reduce((sum,w)=>sum+w,0);
-  const support=weights[1]+.4*extra;
-  return {count:sources.length,load:Math.min(1,support/2.5),
-    score:Math.sqrt(support*(wind/30+Math.log1p(rain/25)))};
-}
-
-export function structuralGust(hits,wind){
-  let energy=0,strongest=0,count=0;
-  for(const hit of hits){
-    if(hit.wind<17)continue;
-    energy+=hit.wind**2;
-    strongest=Math.max(strongest,hit.wind);
-    count++;
-  }
-  if(count<2)return wind;
-  const extra=Math.max(0,energy-strongest**2);
-  return Math.max(wind,Math.min(strongest*1.4,Math.sqrt(strongest**2+.55*extra)));
-}
-
-// Illustrative exposure, using the same loads as the street scene.
-export function impactIndex(v){
-  const load=(value,min,span)=>Math.max(0,Math.min(1,(value-min)/span));
-  return Math.round(35*load(v.treeLoad,19,34)+40*load(v.roofLoad,23,33)+25*load(v.pond,0,160));
-}
 export function compareSites(mode,a,b){
   return b[mode]-a[mode]||(mode==='count'?b.wind-a.wind:0)||b.score-a.score;
 }
@@ -652,6 +615,8 @@ export class StormGame{
    writeLabel('sitePhase',phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级')+
      (v.junctionStage?' · '+v.junctionStage:''));
    const {storm,example,ids}=this.site;
+   writeLabel('siteSource',this.site.fiction||this.site.cityDemo?'虚构演示 · 非现实灾情':
+     example||this.follow?`${sourceNote(storm)} · 局地风雨估算`:'定点模型 · 已选系统的共同影响，不是实测');
    $('siteTitle').textContent=this.site.cityDemo?'东京湾 · 十二场虚构风暴':this.site.fiction?'东京湾 · 虚构 '+displayName(storm):this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
      (this.region||this.station?.name||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
    if(this.chips.size&&this.stripHour!==i){
@@ -683,6 +648,8 @@ export class StormGame{
      const street=this.damage.street;
      $('streetImpactStatus').hidden=this.cam===7;
      writeLabel('streetImpactStatus','街道 · 受损 '+street.damaged+' · 坍塌 '+street.collapsed+'/'+street.total);
+     writeLabel('cityImpactCause',infinity||ramping?'当前为虚构终局，由剧情推动。':
+       '强风反复作用与积水会累积结构负荷；风雨减弱后，示意损伤仍保留。');
      this.citySectorLabels.forEach((label,index)=>{
        const sector=sectors[index];
        const text=CITY_SECTORS[index]+' '+sector.collapsed+'/20';
@@ -705,7 +672,7 @@ export class StormGame{
    }
    this.swell=v.swell;
    this.narrate();
-   writeLabel('localWind',(this.site.fiction?'有限视听代理 · ':this.site.cityDemo?'渲染值 · ':'')+v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
+   writeLabel('localWind',(this.site.fiction?'有限视听代理 · ':this.site.cityDemo?'渲染值 · ':'估算 · ')+v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
    writeLabel('damage',this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs+
      (this.site.fiction||this.citywide?' · 坍塌 '+this.damage.collapsed:''):this.follow?'':' · 外海'));
    writeLabel('localTime','+'+this.hour.toFixed(1)+'h');

@@ -1,7 +1,7 @@
-import {$} from './panels.js?v=d825d166a298';
-import {describe,displayName} from './rules.js?v=d825d166a298';
-import {cleanCustomName} from './naming.js?v=d825d166a298';
-import {sourceLabel,sourceNote} from './provenance.js?v=d825d166a298';
+import {$} from './panels.js?v=486b3802cd79';
+import {describe,displayName} from './rules.js?v=486b3802cd79';
+import {cleanCustomName} from './naming.js?v=486b3802cd79';
+import {sourceLabel,sourceNote} from './provenance.js?v=486b3802cd79';
 
 const stormLabel=storm=>displayName(storm);
 
@@ -117,8 +117,8 @@ export function bindStormLibrary(callbacks){
   }
 
   function officialMeta(storm){
-    const peak=Math.max(...storm.points.map(point=>point[3]/10));
-    const hours=storm.points.at(-1)[0]/10;
+    const peak=storm.peak??Math.max(...storm.points.map(point=>point[3]/10));
+    const hours=storm.hours??storm.points.at(-1)[0]/10;
     return {peak,days:Math.round(hours/24*10)/10,source:storm.source?.agency==='CMA'?'中央气象台':'IBTrACS'};
   }
   function matchingOfficial(){
@@ -152,7 +152,11 @@ export function bindStormLibrary(callbacks){
       const label=document.createElement('label');label.className='library-check';
       const input=document.createElement('input');input.type='checkbox';input.checked=active;
       input.setAttribute('aria-label','将官方台风 '+catalogStorm.name+' 加入当前实验');
-      input.addEventListener('change',()=>{if(callbacks.onOfficial(catalogStorm.id,input.checked)===false)input.checked=!input.checked;});
+      input.addEventListener('change',async()=>{
+        const requested=input.checked;input.disabled=true;
+        try{if(!await callbacks.onOfficial(catalogStorm.id,requested))input.checked=!requested;}
+        finally{input.disabled=false;}
+      });
       label.append(input,document.createElement('span'));
       const body=document.createElement('div');body.className='library-official-body';
       const title=document.createElement('span');title.className='library-official-title';
@@ -164,7 +168,7 @@ export function bindStormLibrary(callbacks){
       detail.textContent=catalogStorm.season+' 年'+(catalogStorm.number?' · '+catalogStorm.number:'')+' · '+meta.source+' · 峰值 '+meta.peak.toFixed(1)+' m/s · 历时 '+meta.days+' 天 · '+catalogStorm.start.slice(0,10);
       body.append(title,detail);
       const actions=document.createElement('div');actions.className='library-official-actions';
-      const viewButton=document.createElement('button');viewButton.type='button';viewButton.className='library-view-button';viewButton.textContent='查看';viewButton.disabled=!active;
+      const viewButton=document.createElement('button');viewButton.type='button';viewButton.className='library-view-button';viewButton.textContent='查看';viewButton.disabled=!(active&&catalogStorm.points);
       viewButton.addEventListener('click',()=>{
         const current=view.storms.find(item=>item.sourceId==='official:'+catalogStorm.id);
         if(current){callbacks.onSelect(current.id);dialog.close();}
@@ -193,7 +197,7 @@ export function bindStormLibrary(callbacks){
     $('libraryShowCurrent').disabled=shown===1&&current&&next.visibleIds.has(current.sourceId);
     $('libraryStorageHint').textContent=next.storageReady?'自建创建、改名、删除与官方选择都会自动保存在当前浏览器。':'当前浏览器无法持久保存；记录只在本次页面有效。';
     $('libraryStorageHint').classList.toggle('warning',!next.storageReady);
-    $('stormLibraryButton').setAttribute('aria-label','打开台风实验台；地图展示 '+shown+' 个，共 '+total+' 个台风');
+    $('stormLibraryButton').setAttribute('aria-label','历史回放；地图展示 '+shown+' 个，共 '+total+' 个台风');
     $('historyButton').setAttribute('aria-label','打开我的台风；'+next.history.length+' 个已保存，'+next.activeHistory.size+' 个正在实验中');
     renderCurrent();if(tab==='history')renderHistory();if(tab==='official')renderOfficial();
   }

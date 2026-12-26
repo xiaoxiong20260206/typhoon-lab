@@ -1,11 +1,25 @@
-import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=d825d166a298';
-import {sourceLabel,sourceNote} from './provenance.js?v=d825d166a298';
+import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=486b3802cd79';
+import {sourceLabel,sourceNote} from './provenance.js?v=486b3802cd79';
 
 // Reuse the original controls: one ID, one handler and one simulation frame.
 export function initShell({select}){
   if(new URLSearchParams(location.search).get('layout')==='classic')return {update(){},close(){}};
   const $=id=>document.getElementById(id),drawer=$('workspaceDrawer'),body=$('drawerBody');
   document.body.classList.add('immersive');
+  const siteQuick=$('siteQuick'),fictional=$('fictionalScenarios');
+  const fictionLabel=document.createElement('h3');fictionLabel.textContent='虚构演示 · 非实况';
+  fictional.append(fictionLabel,$('cityDemoButton'),$('japanDemoButton'));
+  siteQuick.addEventListener('click',event=>{
+    if(event.target.closest('a,button')){
+      siteQuick.open=false;siteQuick.querySelector('summary').focus();
+    }
+  },true);
+  siteQuick.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&siteQuick.open){
+      event.stopPropagation();siteQuick.open=false;siteQuick.querySelector('summary').focus();
+    }
+  });
+  document.addEventListener('pointerdown',event=>{if(!siteQuick.contains(event.target))siteQuick.open=false;});
   const experiment=document.querySelector('.experiment-panel'),observation=document.querySelector('.observation-panel'),display=document.createElement('section');
   display.className='display-settings';
   for(const [title,selectors] of [['地图与图层',['.layer-toolbar']],['画质与声音',['.sound-controls']],['视图',['.view-toolbar','.map-navigation','#cinemaButton']],['资料',['#namesButton']]]){
@@ -55,8 +69,8 @@ export function initShell({select}){
     const s=frame.storms.find(s=>s.id===selected)||frame.storms[0],c=describe(s);
     $('summaryCategory').textContent=`${c.name} · ${sourceLabel(s)} / ${s.number||s.invest}${s.retired?' · 已停编':''}`;
     $('summaryCategory').style.color=c.color;$('summaryName').textContent=summaryName(s);
-    $('summaryNumbers').textContent=`${s.status==='dissipated'?'—':s.infinite?'∞':beaufort(s.wind)} 级　${formatWind(s.wind,s.infinite)} m/s　${s.pressure} hPa`;
-    $('summaryStatus').textContent=`${s.status==='dissipated'?'已消散 · 可回放它的一生':s.onLand?'中心在陆地 · 正在减弱':s.retired?'温带气旋 · 风雨仍在持续':'西北太平洋 · 海上活动'} · ${sourceNote(s)}`;
+    $('summaryNumbers').textContent=`${s.status==='dissipated'?'—':s.infinite?'∞':beaufort(s.wind)} 级　${s.officialEnded?'—':formatWind(s.wind,s.infinite)} m/s　${s.pressure??'—'} hPa`;
+    $('summaryStatus').textContent=`${s.officialEnded?'档案结束 · 无后续记录':s.official?'最佳路径 · 局地风雨为估算':s.status==='dissipated'?'已消散 · 可回放它的一生':s.onLand?'中心在陆地':s.retired?'温带气旋 · 风雨仍在持续':'西北太平洋 · 海上活动'} · ${sourceNote(s)}`;
     const signature=frame.storms.map(s=>`${s.id}:${s.name?.cn||s.number||s.invest}`).join('|');
     if(signature!==listSignature){$('stormSwitcher').replaceChildren(...frame.storms.map(s=>new Option(displayName(s)+(s.name?'':' · 未命名'),s.id)));listSignature=signature;}
     $('stormSwitcher').value=selected;

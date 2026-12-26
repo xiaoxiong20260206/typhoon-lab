@@ -1,6 +1,6 @@
-import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=d825d166a298';
-import {PLACES} from './geo.js?v=d825d166a298';
-import {sourceLabel} from './provenance.js?v=d825d166a298';
+import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=486b3802cd79';
+import {PLACES} from './geo.js?v=486b3802cd79';
+import {sourceLabel} from './provenance.js?v=486b3802cd79';
 
 export const $=id=>document.getElementById(id);
 export const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,11 +14,11 @@ export function updatePanels(run,hour,selected,onSelect){
   set('stormCategory',`${cat.name} · ${sourceLabel(s)}`);$('stormCategory').style.color=cat.color;
   set('stormNumber',`${s.number||s.invest}${s.retired?' · 停编':''}`);
   set('windLevel',s.status==='dissipated'?'—':s.infinite?'∞':`${beaufort(s.wind)}${beaufort(s.wind)>=18?'+':''}`);
-  $('windSpeed').innerHTML=`${formatWind(s.wind,s.infinite)}<small>m/s</small>`;
-  $('pressure').innerHTML=`${s.pressure}<small>hPa</small>`;
+  $('windSpeed').innerHTML=`${s.officialEnded?'—':formatWind(s.wind,s.infinite)}<small>m/s</small>`;
+  $('pressure').innerHTML=`${s.pressure??'—'}<small>hPa</small>`;
   set('stormLocation',`${s.lat.toFixed(1)}°N / ${s.lon.toFixed(1)}°E`);
-  set('surfaceState',s.status==='dissipated'?'已消散':s.onLand?'陆地上':'海上');
-  $('retiredNote').hidden=!s.retired;
+  set('surfaceState',s.officialEnded?'档案结束':s.official?'历史路径':s.status==='dissipated'?'已消散':s.onLand?'陆地上':'海上');
+  $('retiredNote').hidden=!s.retired||!!s.officialEnded;
   set('retiredNote',s.status==='dissipated'?'已停编 · 温带气旋已消散':'已变性 · 台风停编，气旋仍在活动');
   if(details){
   const radii=ringRadii(s);

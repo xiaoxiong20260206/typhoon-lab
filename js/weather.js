@@ -1,4 +1,4 @@
-import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=d825d166a298';
+import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=486b3802cd79';
 
 const TAU=Math.PI*2;
 function random(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
@@ -84,7 +84,7 @@ export class WeatherRenderer{
       if(!this.clouds.has(key))this.clouds.set(key,cloudSprite(bucket,ex));
       ctx.save();ctx.translate(x,y);ctx.scale(map.cos/cos,1);
       ctx.rotate(ex?-.15:-time*(.008+s.wind*.0003));
-      ctx.globalAlpha=(s.cloudOpacity??1)*(s.status==='dissipated'?.45:1);
+      ctx.globalAlpha=(s.cloudOpacity??1)*(s.status==='dissipated'?.45:1)*(selected?1:.68);
       const size=radius*pxKm*2;
       ctx.drawImage(this.clouds.get(key),-size/2,-size/2,size,size);ctx.restore();
     }
@@ -129,7 +129,7 @@ export class WeatherRenderer{
   }
   marker(ctx,map,s,selected){
     const [x,y]=map.project(s.lon,s.lat),c=describe(s),rawName=displayName(s),name=rawName.length>18?`${rawName.slice(0,17)}…`:rawName;
-    ctx.save();ctx.strokeStyle=c.color;ctx.lineWidth=1.4;
+    ctx.save();ctx.globalAlpha=selected?1:.82;ctx.strokeStyle=c.color;ctx.lineWidth=1.4;
     if(selected){ctx.beginPath();ctx.arc(x,y,13,0,TAU);ctx.stroke();}
     ctx.fillStyle='#102329';ctx.beginPath();ctx.arc(x,y,5,0,TAU);ctx.fill();ctx.stroke();
     ctx.fillStyle=c.color;ctx.beginPath();ctx.arc(x,y,1.7,0,TAU);ctx.fill();

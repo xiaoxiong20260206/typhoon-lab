@@ -6,25 +6,26 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=d825d166a298">
-  <link rel="stylesheet" href="styles/base.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/layout.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/compact.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/forge.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/theater.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/immersive.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/library.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/polish.css?v=d825d166a298">
-  <link rel="stylesheet" href="styles/japan-demo.css?v=d825d166a298">
-  <link rel="preload" as="fetch" crossorigin fetchpriority="high" href="assets/land.json?v=d825d166a298">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=d825d166a298">
-  <script type="module" src="js/app.js?v=d825d166a298"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/base.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/layout.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/compact.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/forge.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/theater.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/immersive.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/library.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/polish.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/japan-demo.css?v=486b3802cd79">
+  <link rel="stylesheet" href="styles/workflows.css?v=486b3802cd79">
+  <link rel="preload" as="fetch" crossorigin fetchpriority="high" href="assets/land.json?v=486b3802cd79">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=486b3802cd79">
+  <script type="module" src="js/app.js?v=486b3802cd79"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=d825d166a298" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=486b3802cd79" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v7.19.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v7.20.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -57,6 +58,16 @@
         <input id="cold" type="range" min="0" max="100" value="65">
         <div class="range-ends"><span>弱</span><span>强 · 利于变性</span></div>
         <p class="fineprint">调整参数会重新计算本次实验，保留回放时刻。</p>
+        <details id="experimentCompare" class="experiment-compare">
+          <summary>对照两组环境</summary>
+          <p>先记录当前教育模型风暴，再修改环境。同一风暴、同一回放时刻可直接比较。</p>
+          <button id="captureBaseline" type="button">记录当前为基线</button>
+          <p id="comparisonContext" role="status">尚未记录基线。</p>
+          <table id="comparisonTable" hidden>
+            <thead><tr><th scope="col">指标</th><th scope="col">基线</th><th scope="col">当前</th></tr></thead>
+            <tbody id="comparisonRows"></tbody>
+          </table>
+        </details>
       </section>
       <section class="system-section">
         <div class="section-heading"><h3>实验中的系统</h3><span id="systemCount">1 个</span></div>
@@ -75,8 +86,14 @@
       <canvas id="sceneCanvas" aria-label="三维风暴：拖动旋转、滚轮缩放，点击海面查看风雨" tabindex="0" hidden></canvas>
       <div id="placeLabels" aria-hidden="true"></div>
       <div id="sceneLabels" aria-label="三维场景中的系统" hidden></div>
-      <a href="#gameHud" id="chooseSite" class="immersive-only">地图选点 ↗</a>
-      <a href="#overlapDialog" id="mapOverlap" class="immersive-only">叠加推荐 ↗</a>
+      <details id="siteQuick" class="immersive-only">
+        <summary>定点与情景</summary>
+        <div class="site-quick-links">
+          <a href="#gameHud" id="chooseSite">地图选点 ↗</a>
+          <a href="#overlapDialog" id="mapOverlap">叠加推荐 ↗</a>
+          <div id="fictionalScenarios"></div>
+        </div>
+      </details>
       <dialog id="overlapDialog" aria-label="叠加观测推荐">
         <form method="dialog"><strong>叠加观测推荐</strong><button aria-label="关闭推荐">×</button></form>
         <p id="scanStatus" role="status"></p>
@@ -89,7 +106,7 @@
         <small>单场本站风速 ≥10 m/s 或雨强 ≥5 mm/h 计入叠加。「灾损 /100」是原街景分；「城区累积」另算多场强风雨持续造成的结构负荷。均为虚构模拟，非实况或预报。</small>
         <button id="overlapCityDemo" type="button">体验东京湾 · 十二场叠加 ↗</button>
       </dialog>
-      <div id="sceneActions" class="scene-actions immersive-only"><button id="stormLibraryButton" type="button" aria-haspopup="dialog">台风库 <span id="stormLibraryButtonCount">1/1</span></button><button id="gameButton" type="button" aria-pressed="false">跟随台风</button><label class="camera-control" for="cameraSelect">镜头<select id="cameraSelect"><option value="overview" selected>全域俯瞰</option><option value="follow">追随风暴</option><option value="eye">风眼近景</option><option value="orbit">电影巡航</option></select></label></div>
+      <div id="sceneActions" class="scene-actions immersive-only"><button id="stormLibraryButton" type="button" aria-haspopup="dialog">历史回放 <span id="stormLibraryButtonCount" hidden>1/1</span></button><button id="gameButton" type="button" aria-pressed="false">现场观测</button><label class="camera-control" for="cameraSelect">镜头<select id="cameraSelect"><option value="overview" selected>全域俯瞰</option><option value="follow">追随风暴</option><option value="eye">风眼近景</option><option value="orbit">电影巡航</option></select></label></div>
       <section id="stormSummary" class="storm-summary immersive-only" aria-label="当前风暴"><p id="summaryCategory"></p><h2 id="summaryName"></h2><p id="summaryNumbers"></p><p id="summaryStatus"></p><div class="summary-actions"><select id="stormSwitcher" aria-label="切换风暴"></select><button id="detailsButton" aria-controls="workspaceDrawer" aria-expanded="false">详细观测 ↗</button><button id="historyButton" type="button" aria-haspopup="dialog">我的台风 <span id="historyButtonCount">0/0</span></button></div></section>
       <div class="view-toolbar" aria-label="观察镜头">
         <button data-view="overview" class="active" aria-pressed="true">全域</button><button data-view="follow" aria-pressed="false">追风</button><button data-view="eye" aria-pressed="false">风眼近景</button><button data-view="orbit" aria-pressed="false" class="orbit-option">巡航</button>
@@ -108,8 +125,8 @@
             <details id="siteLocations" name="observation"><summary>地点与台风</summary>
               <nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button></nav><nav id="cityScenes"><button id="findOverlap">叠加推荐</button><button id="tokyoStation">东京湾 · 全部</button><button id="shanghaiStation">上海 · 全部</button><button id="hachijoStation">八丈岛 · 全部</button><button id="shanghai">上海 · 贝碧嘉</button><button id="infa">上海 · 烟花</button><button id="japan">东京 · 海贝思</button><button id="faxai">东京 · 法茜</button></nav>
             </details>
-            <details name="observation"><summary>实况与雷达</summary>
-              <div class="readings"><b id="siteTitle"></b><p id="localWind"></p><small id="sitePhase"></small><br><small id="damage"></small><br><small id="contributors"></small></div>
+            <details name="observation"><summary>模拟读数与雷达</summary>
+              <div class="readings"><b id="siteTitle"></b><br><small id="siteSource"></small><p id="localWind"></p><small id="sitePhase"></small><br><small id="damage"></small><br><small id="contributors"></small></div>
               <nav><button id="radarToggle" aria-pressed="false">雷达</button><button id="stationList">台风对比</button></nav>
               <section id="impactStrip" hidden aria-label="本站各台风风雨"></section>
             </details>
@@ -133,6 +150,7 @@
           <p id="cityImpactStatus"></p>
           <ul id="citySectors" aria-label="各区已坍塌建筑数"></ul>
           <p id="streetImpactStatus"></p>
+          <p id="cityImpactCause"></p>
           <nav id="cityImpactViews" aria-label="灾损视角">
             <button type="button" data-impact-cam="7">全城</button><button type="button" data-impact-cam="1">街道</button>
           </nav>
@@ -200,7 +218,7 @@
       <button aria-label="关闭极限风暴演示" autofocus>×</button>
     </form>
     <div class="japan-demo-layout">
-      <canvas id="japanDemoMap" width="640" height="470" role="img" aria-label="台风从南向北横扫日本，陆地由灰绿变为深红，表示虚构灾损累积"></canvas>
+      <canvas id="japanDemoMap" width="640" height="470" role="img" aria-label="虚构台风由南向北移动，陆地由灰绿变为紫红，表示剧情灾损累积"></canvas>
       <section aria-label="地区灾损概况">
         <p class="japan-demo-peak">单场无限级台风 <strong>∞</strong></p>
         <p id="japanDemoPhase"></p>
@@ -213,7 +231,7 @@
       <input id="japanDemoHour" type="range" min="0" max="48" step=".1" value="0" aria-label="日本极限风暴回放时刻">
       <output id="japanDemoTime" for="japanDemoHour">+0.0 h</output>
     </div>
-    <p id="japanDemoNotice" role="status">虚构模拟，非实况。单场无限级风暴登陆后才启动灾损；深红表示虚构毁灭，不代表现实损失。3D 风雨读数仅为有限视听代理。</p>
+    <p id="japanDemoNotice" role="status">虚构模拟，非实况。单场无限级风暴登陆后才启动灾损；紫红表示剧情中的严重程度，不代表现实损失。3D 风雨读数仅为有限视听代理。</p>
   </dialog>
   <dialog id="stormLibraryDialog" class="storm-library" aria-labelledby="libraryTitle">
     <header class="library-heading">

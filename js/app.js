@@ -1,17 +1,18 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=d825d166a298';
-import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=d825d166a298';
-import {makeLandTest} from './geo.js?v=d825d166a298';
-import {experimentNames,localizeNames} from './names.js?v=d825d166a298';
-import {PacificMap} from './map.js?v=d825d166a298';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=d825d166a298';
-import {bindForge} from './forge.js?v=d825d166a298';
-import {bindStormLibrary} from './library.js?v=d825d166a298';
-import {StormSound,audioPreference} from './sound.js?v=d825d166a298';
-import {initShell} from './shell.js?v=d825d166a298';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=d825d166a298';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=d825d166a298';
-import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=d825d166a298';
-import {makeCityDemo} from './collapse.js?v=d825d166a298';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=486b3802cd79';
+import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=486b3802cd79';
+import {makeLandTest} from './geo.js?v=486b3802cd79';
+import {experimentNames,localizeNames} from './names.js?v=486b3802cd79';
+import {PacificMap} from './map.js?v=486b3802cd79';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=486b3802cd79';
+import {bindForge} from './forge.js?v=486b3802cd79';
+import {bindStormLibrary} from './library.js?v=486b3802cd79';
+import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=486b3802cd79';
+import {initShell} from './shell.js?v=486b3802cd79';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=486b3802cd79';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=486b3802cd79';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=486b3802cd79';
+import {makeCityDemo} from './collapse.js?v=486b3802cd79';
+import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=486b3802cd79';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -21,22 +22,44 @@ const state={scenario:['recurve','landfall','ocean'].includes(savedSession?.scen
 let map,run,names,officialStorms=[],isLand,forge,library,last=0,animationTime=0,lastPaint=0;
 let theater=null,shell;const sound=new StormSound();
 let soundWanted=audioPreference('master');
+let activation,audioFailed=false;
 function syncSoundControls(){
-  const label=!soundWanted?'开启声音':!sound.enabled?'声音待播放 · 点击启用':'关闭声音';
+  const label=!soundWanted?'开启声音':activation?'声音加载中 · 可关闭':audioFailed?'声音不可用 · 点击重试':!sound.enabled?'声音待播放 · 点击启用':sound.buffers.size<SOUND_TOTAL?'关闭声音 · 部分素材缺失':'关闭声音';
   for(const id of ['soundButton','siteSound']){
     const button=$(id);
     if(button.textContent!==label)button.textContent=label;
     if(button.getAttribute('aria-pressed')!==String(soundWanted))button.setAttribute('aria-pressed',String(soundWanted));
   }
 }
+const SOUND_TOTAL=SOUND_BEDS.length+SOUND_SPOTS.length;
+let baseline;
+function updateComparison(storm,hour){
+  const seed=state.seeds.find(item=>item.sourceId===storm?.sourceId);
+  const eligible=storm?.sourceType===SOURCE_TYPES.SYNTHETIC&&seed;
+  $('captureBaseline').disabled=!eligible;
+  if(!$('experimentCompare').open)return;
+  const same=eligible&&baseline?.scenario===state.scenario&&baseline.seed===JSON.stringify(seed);
+  const original=same?baseline.track[hour]:null;
+  $('comparisonTable').hidden=!original;
+  $('comparisonContext').textContent=!eligible?'请选择教育模型风暴。':!baseline?'尚未记录基线。':!original?'请选择记录基线时的风暴与时段，或重新记录。':
+    `+${hour} h · 基线：海温 ${baseline.env.sst}°C / 风切变 ${baseline.env.shear} m/s / 规模 ${baseline.env.size} / 冷空气 ${baseline.env.cold}%`;
+  if(!original)return;
+  const rows=[['持续风速 (m/s)',original.wind.toFixed(1),storm.wind.toFixed(1)],['中心气压 (hPa)',original.pressure,storm.pressure],['当前峰值 (m/s)',original.peak.toFixed(1),storm.peak.toFixed(1)]];
+  $('comparisonRows').replaceChildren(...rows.map(row=>{
+    const tr=document.createElement('tr');
+    row.forEach((value,index)=>{const cell=document.createElement(index?'td':'th');if(!index)cell.scope='row';cell.textContent=value;tr.append(cell);});
+    return tr;
+  }));
+}
 const endHour=()=>run.frames.length-1;
 function applySeeds(){
   const preset=SCENARIOS[state.scenario];
   state.seeds=[{sourceId:'base',lon:preset.lon,lat:preset.lat},
     ...state.history.filter(entry=>state.activeHistory.has(entry.id)).map(entry=>({...entry.seed,sourceId:entry.id})),
-    ...officialStorms.filter(storm=>state.activeOfficial.has(storm.id)).map(storm=>({sourceId:'official:'+storm.id,kind:'official',official:storm}))];
+    ...officialStorms.filter(storm=>state.activeOfficial.has(storm.id)&&storm.points).map(storm=>({sourceId:'official:'+storm.id,kind:'official',official:storm}))];
   if(state.visibleStorms){
     const keys=new Set(state.seeds.map(seed=>seed.sourceId));
+    for(const id of state.activeOfficial)keys.add('official:'+id);
     for(const key of state.visibleStorms)if(!keys.has(key))state.visibleStorms.delete(key);
     if(!state.visibleStorms.size&&keys.size)state.visibleStorms.add(state.seeds[0].sourceId);
   }
@@ -60,12 +83,15 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const asset=path=>assetVersion?path+'?v='+encodeURIComponent(assetVersion):path;
 async function get(path){
   const response=await fetch(asset(path));
-  if(!response.ok)throw Error(path+' 加载失败：'+response.status);
+  if(!response.ok)throw Object.assign(Error(path+' 加载失败：'+response.status),{status:response.status});
   return response.json();
 }
 let catalogRequest;
 function loadCatalog(){
-  return catalogRequest??=Promise.all([get('assets/official-storms.json'),get('assets/official-name-translations.json')])
+  return catalogRequest??=Promise.all([get('assets/official-index.json').catch(error=>{
+    if(error.status!==404)throw error;
+    return get('assets/official-storms.json');
+  }),get('assets/official-name-translations.json')])
     .then(([officialData,translations])=>{
       if(officialData?.version!==1||!Array.isArray(officialData.storms)||officialData.count!==officialData.storms.length||
          translations?.version!==1||translations.count!==Object.keys(translations.names).length)throw Error('官方数据不完整');
@@ -73,17 +99,33 @@ function loadCatalog(){
       updateLibrary();
     }).catch(error=>{catalogRequest=null;throw error;});
 }
+const trackRequests=new Map();
+async function loadOfficial(id){
+  await loadCatalog();
+  const storm=officialStorms.find(item=>item.id===id);
+  if(!storm||storm.points)return storm;
+  const {decade}=storm;
+  if(!trackRequests.has(decade))trackRequests.set(decade,get(`assets/official-tracks/${decade}.json`).catch(error=>{
+    trackRequests.delete(decade);throw error;
+  }));
+  const tracks=await trackRequests.get(decade);
+  if(!Array.isArray(tracks[id])||!tracks[id].length)throw Error('缺少历史轨迹');
+  storm.points=tracks[id];
+  return storm;
+}
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
   const landRequest=get('assets/land.json'),nameRequest=get('assets/names.json');
   const assets3D=use3D?loadTheaterAssets():null;
   assets3D?.catch(()=>{});
-  const [land,nameData]=await Promise.all([landRequest,nameRequest,state.activeOfficial.size?loadCatalog():null]);
+  const [land,nameData]=await Promise.all([landRequest,nameRequest]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
   names=experimentNames(localizeNames(nameData));isLand=makeLandTest(land.polygons);
-  const officialIds=new Set(officialStorms.map(storm=>storm.id));
-  for(const id of state.activeOfficial)if(!officialIds.has(id))state.activeOfficial.delete(id);
+  const restored=await Promise.allSettled([...state.activeOfficial].map(id=>loadOfficial(id).then(storm=>{
+    if(!storm){state.activeOfficial.delete(id);state.visibleStorms?.delete('official:'+id);}
+  })));
+  if(restored.some(result=>result.status==='rejected'))toast('部分历史轨迹未能加载；已保留原选择，可重开页面或在历史库重新加入。');
   map=new PacificMap($('mapCanvas'),land.polygons,isLand);
   map.models={relief:asset('assets/relief.jpg')};
   map.onCreate=(lon,lat)=>{if(forge?.picking){setCreating(false);forge.locate(lon,lat);}else createAt(lon,lat);};map.onSelect=selectStorm;
@@ -101,7 +143,7 @@ async function init(){
 let theaterAssets,theaterInit;
 function loadTheaterAssets(){
   return theaterAssets??=Promise.all([
-    import('./theater.js?v=d825d166a298'),
+    import('./theater.js?v=486b3802cd79'),
     get('assets/models.json').catch(()=>({})),
     new Promise((resolve,reject)=>{
       if(window.THREE){resolve();return;}
@@ -172,7 +214,8 @@ function refresh(){
   $('nextName').textContent=`下一名：${names[count%names.length].cn} · 第 ${Math.floor(count/names.length)+1} 轮`;
   $('undoButton').hidden=!state.history.some(entry=>state.activeHistory.has(entry.id));
   const selected=fullFrame.storms.find(s=>s.id===state.selected)||fullFrame.storms[0];
-  $('cinemaReadout').textContent=`${summaryName(selected)} · ${formatWind(selected.wind,selected.infinite)} m/s · ${selected.pressure} hPa`;
+  updateComparison(selected,hour);
+  $('cinemaReadout').textContent=`${summaryName(selected)} · ${sourceLabel(selected)} · ${selected.officialEnded?'—':formatWind(selected.wind,selected.infinite)} m/s · ${selected.pressure??'—'} hPa`;
   $('theaterCaption').querySelector('strong').textContent=selected.status==='dissipated'?'风暴终将归于平静。':selected.status==='extratropical'?'在北方，成为另一种风暴。':'走近风暴的中心。';
   map.draw();updatePlayback();
   updateLibrary();
@@ -226,9 +269,15 @@ function toggleHistory(id,active){
   toast(active?`已加入实验：+${entry.seed.bornAt}h 创建的系统。是否上屏请在「演示筛选」中单独选择。`:'已移出实验，历史创建仍保留在本浏览器。');
   return true;
 }
-function toggleOfficial(id,active){
-  const storm=officialStorms.find(item=>item.id===id),sourceId=selectedSourceId();
+async function toggleOfficial(id,active){
+  let storm=officialStorms.find(item=>item.id===id);
+  const roster=state.activeOfficial;
+  if(active){
+    try{storm=await loadOfficial(id);}catch{toast('历史轨迹加载失败，请重试。');return false;}
+    if(roster!==state.activeOfficial)return false;
+  }
   if(!storm)return false;
+  const sourceId=selectedSourceId();
   if(active)state.activeOfficial.add(id);else state.activeOfficial.delete(id);
   if(!active)state.visibleStorms?.delete('official:'+id);
   applySeeds();restoreSelectedSource(sourceId);state.playing=false;rebuild();persist();
@@ -264,16 +313,17 @@ function exportHistoryBackup(){
   return {content,count:state.history.length};
 }
 async function importHistoryBackup(content){
-  if(!officialStorms.length&&mergeSession(sessionSnapshot(),content)?.session.activeOfficial.length)await loadCatalog();
   const merged=mergeSession(sessionSnapshot(),content);
   if(!merged){
     toast('无法识别这个备份文件；现有记录没有改变。');
     return false;
   }
-  const officialIds=new Set(officialStorms.map(storm=>storm.id));
+  let official;
+  try{official=await Promise.all(merged.session.activeOfficial.map(loadOfficial));}
+  catch{toast('历史轨迹暂时无法加载，备份未写入；请重试。');return false;}
   state.history=merged.session.history;
   state.activeHistory=new Set(merged.session.activeHistory);
-  state.activeOfficial=new Set(merged.session.activeOfficial.filter(id=>officialIds.has(id)));
+  state.activeOfficial=new Set(official.filter(Boolean).map(storm=>storm.id));
   applySeeds();restoreSelectedSource(selectedSourceId());state.playing=false;rebuild();persist(true);
   toast(`备份已恢复：读取 ${merged.imported} 个自建台风，新增 ${merged.added} 个；原有记录未被删除。`);
   return true;
@@ -338,6 +388,14 @@ function createAt(lon,lat,options={}){
   return true;
 }
 function bind(){
+  $('experimentCompare').addEventListener('toggle',()=>{if($('experimentCompare').open)refresh();});
+  $('captureBaseline').onclick=()=>{
+    const storm=run.frames[Math.floor(state.hour)].storms.find(item=>item.id===state.selected);
+    if(storm?.sourceType!==SOURCE_TYPES.SYNTHETIC)return;
+    baseline={scenario:state.scenario,seed:JSON.stringify(state.seeds.find(seed=>seed.sourceId===storm.sourceId)),env:{...state.env},
+      track:run.frames.map(frame=>frame.storms.find(item=>item.sourceId===storm.sourceId))};
+    updateComparison(storm,Math.floor(state.hour));
+  };
   library=bindStormLibrary({
     loadCatalog,
     onVisibility:toggleStormVisibility,
@@ -398,10 +456,11 @@ function bind(){
   };
   async function openSite(example=null,point=null){
     const request=++siteRequest;
-    if(example&&!officialStorms.length){
-      toast('正在加载官方台风…');
-      try{await loadCatalog();}catch{return toast('台风资料加载失败，请重新选择');}
+    let official;
+    if(example){
+      try{official=await loadOfficial(scenes[example][0]);}catch{return toast('台风资料加载失败，请重新选择');}
       if(request!==siteRequest||!theater?.game.active)return;
+      if(!official)return toast('未找到这场历史台风');
     }
     if(!theater)await initTheater();
     if(!theater||theater.failed)return toast('当前设备无法启用三维现场');
@@ -409,8 +468,7 @@ function bind(){
     let frames=run.frames,storm=map.frame.storms.find(s=>s.id===state.selected)||map.frame.storms[0]||
       frames.at(-1).storms.find(s=>state.visibleStorms.has(s.sourceId));
     if(example){
-      const [sid,lon,lat,year]=scenes[example];
-      const official=officialStorms.find(s=>s.id===sid);
+      const [,lon,lat,year]=scenes[example];
       frames=simulate({seeds:[{kind:'official',official,sourceId:'official:'+official.id}],isLand}).frames;
       storm=frames[0].storms[0];point={lon,lat,year};
     }
@@ -462,7 +520,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=d825d166a298');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=486b3802cd79');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
@@ -514,12 +572,13 @@ function bind(){
   };
   $('gameExit').addEventListener('click',leaveSite);
   $('cinemaButton').addEventListener('click',()=>{const active=document.body.classList.toggle('cinema');$('cinemaButton').textContent=active?'退出影院':'影院模式';$('cinemaButton').setAttribute('aria-pressed',String(active));$('cinemaReadout').hidden=!active;document.dispatchEvent(new Event('lab:cinema-change'));});
-  let activation;
   function activateSound(explicit=false){
     if(!soundWanted||sound.enabled)return;
     if(!activation||explicit){
-      const request=enableSound().finally(()=>{if(activation===request)activation=null;});
+      audioFailed=false;
+      const request=enableSound().finally(()=>{if(activation===request){activation=null;syncSoundControls();}});
       activation=request;
+      syncSoundControls();
     }
   }
   async function enableSound(){
@@ -527,7 +586,7 @@ function bind(){
       await sound.enable();
       if(!soundWanted)sound.disable();
     }catch(error){
-      if(soundWanted)toast(`声音未开启：${error.message}`);
+      if(soundWanted){audioFailed=true;toast(`声音未开启：${error.message}`);}
     }finally{syncSoundControls();updatePlayback();}
   }
   function toggleSound(){
@@ -566,7 +625,7 @@ function bind(){
     input.addEventListener('change',()=>{rebuild();toast('环境已更新：重新计算同一实验，当前回放时刻已保留。');});
   }
   document.querySelectorAll('[data-scenario]').forEach(button=>button.addEventListener('click',()=>{
-    state.scenario=button.dataset.scenario;state.activeHistory.clear();state.activeOfficial.clear();state.visibleStorms=new Set(['base']);applySeeds();state.selected=1;state.hour=0;state.playing=false;setCreating(false);
+    state.scenario=button.dataset.scenario;state.activeHistory.clear();state.activeOfficial=new Set();state.visibleStorms=new Set(['base']);applySeeds();state.selected=1;state.hour=0;state.playing=false;setCreating(false);
     document.querySelectorAll('[data-scenario]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});
     rebuild();persist(true);toast('已开启「'+SCENARIOS[state.scenario].title+'」实验；历史创建与官方资料保留，可重新勾选加入。');
   }));
@@ -583,7 +642,7 @@ function bind(){
     const [entry]=state.history.splice(index,1);state.activeHistory.delete(entry.id);state.visibleStorms?.delete(entry.id);applySeeds();
     state.selected=Math.min(state.selected,state.seeds.length);rebuild();persist();toast('已撤销最后创建的系统，并同步更新本浏览器历史。');
   });
-  $('stormLibraryButton').addEventListener('click',e=>library.open('current',e.currentTarget));
+  $('stormLibraryButton').addEventListener('click',e=>library.open('official',e.currentTarget));
   $('historyButton').addEventListener('click',e=>library.open('history',e.currentTarget));
   $('namesButton').addEventListener('click',()=>{const used=run.frames[Math.floor(state.hour)].storms.filter(s=>s.name&&!s.custom&&!s.official).map(s=>s.name.en);renderNames(names,used);$('namesDialog').showModal();});
   $('closeNames').addEventListener('click',()=>$('namesDialog').close());

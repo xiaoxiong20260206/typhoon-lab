@@ -1,6 +1,6 @@
-import {BOUNDS,PLACES} from './geo.js?v=d825d166a298';
-import {clamp,describe,weatherAt} from './rules.js?v=d825d166a298';
-import {WeatherRenderer} from './weather.js?v=d825d166a298';
+import {BOUNDS,PLACES} from './geo.js?v=486b3802cd79';
+import {clamp,describe,weatherAt} from './rules.js?v=486b3802cd79';
+import {WeatherRenderer} from './weather.js?v=486b3802cd79';
 
 export class PacificMap{
   constructor(canvas,polygons,isLand){
