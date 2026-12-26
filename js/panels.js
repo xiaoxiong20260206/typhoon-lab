@@ -1,5 +1,5 @@
-import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=430e4f285216';
-import {PLACES} from './geo.js?v=430e4f285216';
+import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=90a9a7769273';
+import {PLACES} from './geo.js?v=90a9a7769273';
 
 export const $=id=>document.getElementById(id);
 export const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

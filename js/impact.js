@@ -1,11 +1,11 @@
-import {clamp} from './rules.js?v=430e4f285216';
-import {model} from './world.js?v=430e4f285216';
-import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=430e4f285216';
-import {cityDetail} from './city-detail.js?v=430e4f285216';
-import {createCityCollapse} from './city-collapse.js?v=430e4f285216';
-import {streetFailure} from './collapse.js?v=430e4f285216';
-import {batchBuildingDetails} from './street-batches.js?v=430e4f285216';
-import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=430e4f285216';
+import {clamp} from './rules.js?v=90a9a7769273';
+import {model} from './world.js?v=90a9a7769273';
+import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=90a9a7769273';
+import {cityDetail} from './city-detail.js?v=90a9a7769273';
+import {createCityCollapse} from './city-collapse.js?v=90a9a7769273';
+import {streetFailure} from './collapse.js?v=90a9a7769273';
+import {batchBuildingDetails} from './street-batches.js?v=90a9a7769273';
+import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=90a9a7769273';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -280,7 +280,7 @@ export function buildScene(T,models){
   rain.geometry.setAttribute('position',new T.Float32BufferAttribute(drops,3));scene.add(rain);
 
   const city=new T.Group();scene.add(city);
-  let skylineModel,streetDebris;
+  let skylineModel,streetDebris,dustLayer,ashField;
   const cube=new T.BoxGeometry(),leaf=new T.IcosahedronGeometry(1,1);
   const materials=new Map();
   function mesh(parent,color,x,y,z,w,h,d,shape=cube){
@@ -297,6 +297,37 @@ export function buildScene(T,models){
     debrisTransform.updateMatrix();
     streetDebris.setMatrixAt(index,debrisTransform.matrix);
   }
+  // Dust settles in bands along the curb and rubble field; keep the road center readable.
+  const dustCanvas=document.createElement('canvas');dustCanvas.width=512;dustCanvas.height=1024;
+  const dustBrush=dustCanvas.getContext('2d');
+  dustBrush.clearRect(0,0,dustCanvas.width,dustCanvas.height);
+  for(let row=0;row<96;row++){
+    const y=row/95*dustCanvas.height;
+    for(const side of [-1,1]){
+      const edge=dustCanvas.width*(.5+side*.36),spread=18+row%7*8;
+      const gradient=dustBrush.createRadialGradient(edge,y,0,edge,y,spread);
+      gradient.addColorStop(0,'rgba(218,216,205,.72)');
+      gradient.addColorStop(.48,'rgba(194,193,183,.38)');
+      gradient.addColorStop(1,'rgba(174,171,159,0)');
+      dustBrush.fillStyle=gradient;dustBrush.fillRect(edge-spread,y-spread,spread*2,spread*2);
+    }
+  }
+  const dustTexture=new T.CanvasTexture(dustCanvas);dustTexture.encoding=T.sRGBEncoding;
+  const dustMaterial=new T.MeshStandardMaterial({map:dustTexture,color:0xd2d0c5,transparent:true,opacity:0,
+    depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  dustLayer=new T.Mesh(new T.PlaneGeometry(7.72,94),dustMaterial);
+  dustLayer.rotation.x=-Math.PI/2;dustLayer.position.set(0,1.512,-43);dustLayer.renderOrder=2;dustLayer.visible=false;
+  city.add(dustLayer);
+  const ashPositions=new Float32Array(180*3);
+  for(let i=0;i<180;i++){
+    const seed=i*12.9898+78.233,a=(seed-Math.floor(seed))*Math.PI*2;
+    const radius=3+(Math.sin(seed*4.17)*.5+.5)*23;
+    ashPositions[i*3]=Math.cos(a)*radius;ashPositions[i*3+1]=2+(Math.sin(seed*2.31)*.5+.5)*12;
+    ashPositions[i*3+2]=-43+Math.sin(a)*38;
+  }
+  const ashGeometry=new T.BufferGeometry();ashGeometry.setAttribute('position',new T.BufferAttribute(ashPositions,3));
+  const ashMaterial=new T.PointsMaterial({color:0xd7d5ca,size:.09,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
+  ashField=new T.Points(ashGeometry,ashMaterial);ashField.frustumCulled=false;ashField.visible=false;city.add(ashField);
   let seed=497;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const foliage=document.createElement('canvas');foliage.width=foliage.height=256;
@@ -840,7 +871,16 @@ export function buildScene(T,models){
     let fineCars=0;
     const pilot=land&&m.region===PILOT_REGION;
     sh.visible=pilot;tokyo.visible=m.region==='东京湾';
+    const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
     const cityFailure=v.cityDamage;
+    const dustProgress=clamp((cityFailure-.16)/.78,0,1);
+    const dustSettled=dustProgress*dustProgress*(3-2*dustProgress);
+    dustLayer.visible=land&&!pilot&&dustSettled>.015;
+    dustMaterial.opacity=dustSettled*(.18+.34*(1-day))*(1-.22*clamp(v.rain/24,0,1));
+    ashField.visible=land&&!reduced&&dustSettled>.24;
+    ashMaterial.opacity=ashField.visible?dustSettled*(.045+.075*(1-day)):0;
+    ashField.rotation.y=t*.006;
+    ashField.position.y=1.4+.22*Math.sin(t*.37);
     const landmarkFailure=streetFailure(cityFailure,0,4,.8);
     sh.scale.y=Math.max(.025,1-landmarkFailure);
     tokyo.scale.y=Math.min(Math.max(.025,1-landmarkFailure),1-.86*v.collapse**2);
@@ -1079,7 +1119,6 @@ export function buildScene(T,models){
       obj.rotation.set(t*4+i,i+t,t*2);
     });
     scene.background.setHex(0xc1dfed).lerp(new T.Color(0x455569),stress);
-    const day=clamp(.5+1.35*Math.cos((m.hour-12)*Math.PI/12),0,1);
     water.day.value=day+.22*(1-day)*v.overlap;
     const wet=clamp(v.rain/24,0,1);
     const cloud=clamp(.45*stress+v.rain/40,0,1);
@@ -1254,7 +1293,8 @@ export function buildScene(T,models){
       return {kind,distance,pan:p.x/Math.max(1,distance)};
     });
     renderer.shadowMap.enabled=shadow;
-    m.cityGeometry={fineCars,vehiclesDamaged,vehiclesLost,sidewalk:land?detailSet?.sidewalk||0:0,planters:land?detailSet?.planters||0:0,
+    m.cityGeometry={fineCars,vehiclesDamaged,vehiclesLost,dust:land?dustSettled:0,ash:land&&ashField.visible?ashMaterial.opacity:0,
+      sidewalk:land?detailSet?.sidewalk||0:0,planters:land?detailSet?.planters||0:0,
       balconies:land&&balconies?.visible?detailSet.balconies:0};
     return {trees:land?fallen:0,roofs:land?broken:0,windows:land?windowsBroken:0,snapped:land?snapped:0,
       collapsed:land?collapsed:0,citywide,

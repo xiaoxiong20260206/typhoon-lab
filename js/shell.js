@@ -1,4 +1,4 @@
-import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=430e4f285216';
+import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=90a9a7769273';
 
 // Reuse the original controls: one ID, one handler and one simulation frame.
 export function initShell({select}){

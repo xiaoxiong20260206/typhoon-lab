@@ -1,4 +1,4 @@
-import {buildingFailure,CITY_SECTORS} from './collapse.js?v=430e4f285216';
+import {buildingFailure,CITY_SECTORS} from './collapse.js?v=90a9a7769273';
 
 export function createCityCollapse(T){
   const group=new T.Group(),geometry=new T.BoxGeometry();
@@ -16,7 +16,7 @@ export function createCityCollapse(T){
   boxes(0x29343a,0,21,166,5);
   const buildings=[];
   const palettes=[0x748d99,0x879ca1,0x8a8d86,0x97a99e,0x627c88,0x6e868c];
-  const debrisTints=[0x655d55,0x837361,0x9b8271];
+  const debrisTints=[0x5d5a55,0x817d75,0xa9a69c];
   const random=seed=>{
     const value=Math.sin(seed*78.233+13.113)*43758.5453;
     return value-Math.floor(value);
@@ -58,7 +58,7 @@ export function createCityCollapse(T){
     batch.frustumCulled=false;
     group.add(batch);
   }
-  const tint=new T.Color(),roofTint=new T.Color(),ruin=color(0x625049),groundNormal=color(0x4b5456),groundRuin=color(0x6e5546);
+  const tint=new T.Color(),roofTint=new T.Color(),ruin=color(0x77736c),groundNormal=color(0x4b5456),groundRuin=color(0x625d56);
   const facadeTints=palettes.map(color),debrisColors=debrisTints.map(color);
   const set=(batch,index,centerX,height,centerZ,width,extent,depth,tilt=0,heading=0)=>{
     placement.position.set(centerX,height,centerZ);
