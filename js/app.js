@@ -1,16 +1,17 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=c873c28d8d41';
-import {summaryName,displayName,asymmetry} from './rules.js?v=c873c28d8d41';
-import {makeLandTest} from './geo.js?v=c873c28d8d41';
-import {experimentNames,localizeNames} from './names.js?v=c873c28d8d41';
-import {PacificMap} from './map.js?v=c873c28d8d41';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=c873c28d8d41';
-import {bindForge} from './forge.js?v=c873c28d8d41';
-import {bindStormLibrary} from './library.js?v=c873c28d8d41';
-import {StormSound,audioPreference} from './sound.js?v=c873c28d8d41';
-import {initShell} from './shell.js?v=c873c28d8d41';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=c873c28d8d41';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=c873c28d8d41';
-import {bindJapanDemo,japanStorm,japanDamage,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=c873c28d8d41';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=0889efec8e3d';
+import {summaryName,displayName,asymmetry} from './rules.js?v=0889efec8e3d';
+import {makeLandTest} from './geo.js?v=0889efec8e3d';
+import {experimentNames,localizeNames} from './names.js?v=0889efec8e3d';
+import {PacificMap} from './map.js?v=0889efec8e3d';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=0889efec8e3d';
+import {bindForge} from './forge.js?v=0889efec8e3d';
+import {bindStormLibrary} from './library.js?v=0889efec8e3d';
+import {StormSound,audioPreference} from './sound.js?v=0889efec8e3d';
+import {initShell} from './shell.js?v=0889efec8e3d';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=0889efec8e3d';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=0889efec8e3d';
+import {bindJapanDemo,japanStorm,japanDamage,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=0889efec8e3d';
+import {makeCityDemo} from './collapse.js?v=0889efec8e3d';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -75,30 +76,51 @@ function loadCatalog(){
 async function init(){
   shell=initShell({select:selectStorm});
   const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  if(use3D)import('./theater.js?v=c873c28d8d41').catch(()=>{}); // initTheater handles fallback
-  const [land,nameData,models]=await Promise.all([get('assets/land.json'),get('assets/names.json'),
-    get('assets/models.json').catch(()=>({})),state.activeOfficial.size?loadCatalog():null]);
+  const landRequest=get('assets/land.json'),nameRequest=get('assets/names.json');
+  const assets3D=use3D?loadTheaterAssets():null;
+  assets3D?.catch(()=>{});
+  const [land,nameData]=await Promise.all([landRequest,nameRequest,state.activeOfficial.size?loadCatalog():null]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
   names=experimentNames(localizeNames(nameData));isLand=makeLandTest(land.polygons);
   const officialIds=new Set(officialStorms.map(storm=>storm.id));
   for(const id of state.activeOfficial)if(!officialIds.has(id))state.activeOfficial.delete(id);
   map=new PacificMap($('mapCanvas'),land.polygons,isLand);
-  map.models={...models,relief:asset('assets/relief.jpg')};
+  map.models={relief:asset('assets/relief.jpg')};
   map.onCreate=(lon,lat)=>{if(forge?.picking){setCreating(false);forge.locate(lon,lat);}else createAt(lon,lat);};map.onSelect=selectStorm;
   applySeeds();
   rebuild();bind();
-  if(use3D)await initTheater(land.polygons);
-  else set3D(false);
+  map.resize();
+  if(!use3D)set3D(false);
   window.addEventListener('beforeunload',()=>{sound.disable();persist(true);});
   $('loadState').hidden=true;
   requestAnimationFrame(tick);
   // Read-only diagnostics for reproducible local verification, no simulation mutations exposed.
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
+  if(use3D)requestAnimationFrame(()=>setTimeout(()=>{void initTheater(assets3D);},0));
 }
-async function initTheater(polygons=map.polygons){
+let theaterAssets,theaterInit;
+function loadTheaterAssets(){
+  return theaterAssets??=Promise.all([
+    import('./theater.js?v=0889efec8e3d'),
+    get('assets/models.json').catch(()=>({})),
+    new Promise((resolve,reject)=>{
+      if(window.THREE){resolve();return;}
+      const script=document.createElement('script');
+      script.async=true;script.fetchPriority='low';
+      script.onload=resolve;script.onerror=()=>reject(Error('3D 引擎未加载'));
+      script.src=asset('assets/vendor/three.min.js');
+      document.head.append(script);
+    })
+  ]);
+}
+function initTheater(assets3D=loadTheaterAssets()){
+  return theaterInit??=createTheater(assets3D);
+}
+async function createTheater(assets3D){
   try{
-    const {StormTheater}=await import('./theater.js?v=c873c28d8d41');
-    theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
+    const [{StormTheater},models]=await assets3D;
+    Object.assign(map.models,models);
+    theater=new StormTheater($('sceneCanvas'),map,map.polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
     theater.game.sound=sound;
     theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
     get('assets/city-detail.json').then(detail=>{map.models.city=detail;}).catch(()=>{});
@@ -343,6 +365,7 @@ function bind(){
   };
   let siteRequest=0;
   let returnToJapan2D=false;
+  let returnToCity2D=false;
   const japanDemo=bindJapanDemo(map.polygons,{
     onOpen:()=>{shell.close();state.playing=false;setCreating(false);updatePlayback();},
     onTokyo:async(hour,close)=>{
@@ -372,7 +395,7 @@ function bind(){
     if(site.fiction){
       if(returnToJapan2D&&theater.active)set3D(false);
       japanDemo.open(hour);
-    }
+    }else if(site.cityDemo&&returnToCity2D&&theater.active)set3D(false);
   };
   async function openSite(example=null,point=null){
     const request=++siteRequest;
@@ -401,15 +424,32 @@ function bind(){
     $(id).textContent='单场 · '+$(id).textContent;
     $(id).onclick=()=>openSite(id);
   }
-  for(const [id,key] of [['tokyoStation','japan'],['shanghaiStation','shanghai']]){
+  for(const [id,point] of [
+    ['tokyoStation',{lon:scenes.japan[1],lat:scenes.japan[2]}],
+    ['shanghaiStation',{lon:scenes.shanghai[1],lat:scenes.shanghai[2]}],
+    ['hachijoStation',{name:'八丈岛',lon:139.79,lat:33.11,island:true}]
+  ]){
     $(id).onclick=()=>{
-      const [,lon,lat]=scenes[key],g=theater.game;
-      openSite(null,{lon,lat,hour:g.site.example?state.hour:g.hour});
+      const g=theater.game;
+      openSite(null,{...point,hour:g.site.example?state.hour:g.hour});
     };
   }
   $('gameButton').onclick=()=>openSite();
   const dialog=$('overlapDialog'),list=$('hotspots'),status=$('scanStatus');
   document.body.append(dialog);
+  $('cityDemoButton').onclick=$('overlapCityDemo').onclick=async()=>{
+    const request=++siteRequest,was3D=map.render3D;
+    shell.close();
+    if(dialog.open)dialog.close();
+    if(!theater)await initTheater();
+    if(request!==siteRequest)return;
+    if(!theater||theater.failed)return toast('当前设备无法启用全城 3D 场景');
+    if(!theater.active)set3D(true);
+    returnToCity2D=!was3D;
+    map.pickSite=null;
+    setCreating(false);
+    theater.enterGame(makeCityDemo());
+  };
   let scan=0;
   dialog.onclose=()=>scan++;
   $('findOverlap').onclick=$('mapOverlap').onclick=async e=>{
@@ -423,13 +463,14 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=c873c28d8d41');
-      const boards={score:[],wind:[],count:[],impact:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=0889efec8e3d');
+      const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
         if(token!==scan||!dialog.open)return;
-        const {data}=observe(frames,ids,storm,point,()=>false);
+        const {data}=observe(frames,ids,storm,point,isLand);
         for(const mode of Object.keys(boards)){
+          if(mode==='city'&&!data[0].urban)continue;
           const best=bestWindow(data,mode);
           if(best)boards[mode].push({...point,...best});
         }
@@ -438,7 +479,7 @@ function bind(){
         }
       }
       if(token!==scan||!dialog.open)return;
-      const total=boards.score.length;
+      const total=new Set([...boards.score,...boards.city].map(point=>point.name)).size;
       status.textContent='地图已选 '+ids.size+' 场 · '+stations.length+' 个站点'+(total?' · '+total+' 处有叠加':'均未出现明显的同时影响');
       if(!total)return;
       modes.hidden=false;
@@ -446,22 +487,24 @@ function bind(){
         for(const tab of modes.children)tab.setAttribute('aria-pressed',String(tab.dataset.rank===mode));
         list.replaceChildren();
         for(const [i,site] of boards[mode].sort((a,b)=>compareSites(mode,a,b)).slice(0,5).entries()){
-        const {hour,start,end,name,count,wind,rain,impact}=site;
+        const {hour,start,end,name,count,wind,rain,impact,city}=site;
         const row=document.createElement('button'),title=document.createElement('strong');
         const severity=document.createElement('b'),speed=document.createElement('span');
-        severity.dataset.level=impact>=70?3:impact>=45?2:impact>=20?1:0;
+        const level=mode==='city'?city*100:impact;
+        severity.dataset.level=level>=70?3:level>=45?2:level>=20?1:0;
         speed.dataset.level=wind>=41.5?3:wind>=32.7?2:wind>=17.2?1:0;
-        severity.textContent='灾损 '+impact+' · '+['轻微','中等','较重','严重'][severity.dataset.level];
+        severity.textContent=mode==='city'?'城区负荷 '+Math.round(city*100)+'%':
+          '灾损 '+impact+'/100 · '+['轻微','中等','较重','严重'][severity.dataset.level];
         title.textContent=(i+1)+'  '+name+' · '+count+'/'+ids.size+' 场';
         speed.textContent='合成风 '+wind.toFixed(1)+' m/s';
         row.append(severity,title,speed,' · 雨强 '+rain.toFixed(1)+' mm/h',
           document.createElement('br'),'峰值 +'+hour+'h　叠加 +'+start+'h'+(end===start?'':' 至 +'+end+'h'));
-        row.onclick=()=>{dialog.close();openSite(null,site);};
+        row.onclick=()=>{dialog.close();openSite(null,{...site,cityMode:mode==='city'});};
         list.append(row);
         }
       }
       for(const tab of modes.children)tab.onclick=()=>show(tab.dataset.rank);
-      show('score');
+      show(boards.score.length?'score':'city');
     }catch{status.textContent='站点计算失败，请关闭后重试。';}
   };
   $('chooseSite').onclick=$('pinSite').onclick=e=>{

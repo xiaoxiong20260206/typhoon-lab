@@ -122,7 +122,7 @@ body.game-active #mapStage #mapOverlap{display:none!important}
 #hotspots button{display:block;width:100%;height:auto;text-align:left;padding:10px 12px;line-height:1.5;margin:6px 0;background:#102e3c;color:#d4e6ed;border:1px solid #345463;white-space:normal;font-size:14px}
 #hotspots strong{display:block;color:#86edd7;font-size:16px}
 #findOverlap{color:#ffd089}
-#rankModes:not([hidden]){display:grid;grid-template-columns:.75fr repeat(3,1fr);gap:3px;margin:10px 0}
+#rankModes:not([hidden]){display:grid;grid-template-columns:.75fr repeat(4,1fr);gap:3px;margin:10px 0}
 #rankModes button{padding:0 2px;min-height:44px;font-size:14px;color:#c2d9e5;background:#133344;border:1px solid #33576a;border-radius:6px}
 #rankModes button[aria-pressed=true]{background:#98efdb;color:#072631!important;border-color:#98efdb;font-weight:700;opacity:1}
 #hotspots b{float:right;font-size:13px;line-height:24px}
@@ -168,6 +168,28 @@ body.game-active #mapStage #mapOverlap{display:none!important}
 #siteOptions nav,#impactStrip:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 #gameHud #siteOptions button{margin:0;flex:auto;padding:5px 9px;border-color:#a3cbda47;font-size:13px;white-space:normal;overflow-wrap:anywhere}
 #gameHud #siteOptions #gameExit{width:100%;margin:10px 0 4px}
+#cityDemoButton{width:100%;margin-top:6px}
+#overlapCityDemo{display:block;margin-top:10px;border-color:#9b7d52;color:#ffd99c;padding:6px 10px}
+#cityImpact{position:absolute;top:12px;left:12px;z-index:3;pointer-events:auto;width:min(350px,calc(100% - 24px));padding:9px 12px;background:#061a24ea;border:1px solid #6b847e;border-radius:8px;color:#d9e7e5}
+#cityImpact>span{display:block;font-size:.75rem;letter-spacing:.06em;color:#c5d9d5}
+#cityImpactTitle{display:block;font-size:1.1rem;color:#ffcd9c}
+#cityImpactStatus,#streetImpactStatus{margin:2px 0;font-size:.82rem;font-variant-numeric:tabular-nums}
+#streetImpactStatus{color:#f3c9a2}
+#cityImpactViews{display:flex;gap:4px;margin-top:4px}
+#cityImpactViews button{padding:2px 8px;border-color:#839b9566;font-size:.79rem}
+#cityImpactViews button[aria-pressed=true]{background:#96eada;color:#13282c}
+#citySectors{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:4px 0;padding:0;font-size:.72rem}
+#citySectors li{padding:2px 4px;background:#26434b;border-radius:3px}
+#citySectors [data-level=damage]{background:#735138;color:#fff0d6}
+#citySectors [data-level=lost]{background:#853c42;color:#fff0e8}
+#cityDemoControls{margin-top:4px;font-size:.78rem}
+#cityDemoControls label{display:inline-flex;min-height:28px;align-items:center;gap:4px}
+#cityDemoStops{display:flex;gap:3px}
+#cityDemoStops button{flex:1;padding:3px;min-height:28px;border-color:#839b9566;white-space:nowrap}
+@media(max-width:600px){
+  #cityImpact{top:auto;bottom:calc(58px + var(--edge));padding:5px 7px;width:calc(100% - 24px)}
+  #cityDemoStops button{min-height:44px}
+}
 #siteOptions>small{display:block;text-align:center}
 .readings{overflow-wrap:anywhere}
 #localWind{margin:0}

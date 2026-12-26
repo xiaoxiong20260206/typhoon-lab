@@ -1,6 +1,6 @@
-import {BOUNDS,PLACES} from './geo.js?v=c873c28d8d41';
-import {clamp,describe,weatherAt} from './rules.js?v=c873c28d8d41';
-import {WeatherRenderer} from './weather.js?v=c873c28d8d41';
+import {BOUNDS,PLACES} from './geo.js?v=0889efec8e3d';
+import {clamp,describe,weatherAt} from './rules.js?v=0889efec8e3d';
+import {WeatherRenderer} from './weather.js?v=0889efec8e3d';
 
 export class PacificMap{
   constructor(canvas,polygons,isLand){
@@ -16,8 +16,9 @@ export class PacificMap{
   project(lon,lat){return [this.ox+(lon-BOUNDS.west)*this.scale*this.cos,this.oy+(BOUNDS.north-lat)*this.scale];}
   unproject(x,y){return [BOUNDS.west+(x-this.ox)/(this.scale*this.cos),BOUNDS.north-(y-this.oy)/this.scale];}
   resize(){
-    this.width=this.canvas.clientWidth;this.height=this.canvas.clientHeight;
-    this.dpr=Math.min(devicePixelRatio||1,2);
+    const width=this.canvas.clientWidth,height=this.canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+    if(width===this.width&&height===this.height&&dpr===this.dpr)return;
+    this.width=width;this.height=height;this.dpr=dpr;
     for(const c of [this.canvas,this.base]){c.width=this.width*this.dpr;c.height=this.height*this.dpr;}
     this.transform();
   }
@@ -27,18 +28,26 @@ export class PacificMap{
     this.pan.x=clamp(this.pan.x,-Math.max(0,(w-this.width)/2),Math.max(0,(w-this.width)/2));
     this.pan.y=clamp(this.pan.y,-Math.max(0,(h-this.height)/2),Math.max(0,(h-this.height)/2));
     this.ox=(this.width-w)/2+this.pan.x;this.oy=(this.height-h)/2+this.pan.y;
-    this.drawBase();this.draw();
+    this.baseDirty=true;this.trackCache=null;this.draw();
     const el=document.getElementById('mapScale');el.textContent='500 km';el.style.width=`${500/111.2*this.scale}px`;
   }
   setZoom(value){this.zoom=clamp(value,1,3);this.transform();}
   fit(){this.zoom=1;this.pan={x:0,y:0};this.transform();}
-  geography(ctx){
-    ctx.beginPath();
-    for(const rings of this.polygons)for(const ring of rings){
-      ring.forEach(([lon,lat],i)=>{const p=this.project(lon,lat);i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.closePath();
+  geography(){
+    if(!this.landPath){
+      this.landPath=new Path2D();
+      for(const rings of this.polygons)for(const ring of rings){
+        ring.forEach(([lon,lat],index)=>index?this.landPath.lineTo(lon,lat):this.landPath.moveTo(lon,lat));
+        this.landPath.closePath();
+      }
     }
+    const path=new Path2D();
+    path.addPath(this.landPath,new DOMMatrix([this.scale*this.cos,0,0,-this.scale,
+      this.ox-BOUNDS.west*this.scale*this.cos,this.oy+BOUNDS.north*this.scale]));
+    return path;
   }
   drawBase(){
+    this.baseDirty=false;
     const ctx=this.base.getContext('2d');ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
     ctx.fillStyle='#072032';ctx.fillRect(0,0,this.width,this.height);
     const g=ctx.createRadialGradient(this.width*.54,this.height*.42,0,this.width*.52,this.height*.55,this.width*.92);
@@ -47,8 +56,9 @@ export class PacificMap{
     ctx.strokeStyle='#96caed24';ctx.lineWidth=.5;ctx.font='9px "Avenir Next",sans-serif';ctx.fillStyle='#8fb8c9';
     for(let lon=Math.ceil(BOUNDS.west/5)*5;lon<=BOUNDS.east;lon+=5){const a=this.project(lon,BOUNDS.south),b=this.project(lon,BOUNDS.north);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();if(lon%10===0)ctx.fillText(`${lon}°E`,a[0]+4,this.height-89);}
     for(let lat=Math.ceil(BOUNDS.south/5)*5;lat<=BOUNDS.north;lat+=5){const a=this.project(BOUNDS.west,lat),b=this.project(BOUNDS.east,lat);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();if(lat%10===0)ctx.fillText(`${lat}°N`,this.width-35,a[1]-5);}
-    this.geography(ctx);ctx.fillStyle='#3f8c55';ctx.fill('evenodd');ctx.strokeStyle='#c7edcf';ctx.lineWidth=1.05;ctx.stroke();
-    ctx.save();this.geography(ctx);ctx.clip('evenodd');
+    const coast=this.geography();
+    ctx.fillStyle='#3f8c55';ctx.fill(coast,'evenodd');ctx.strokeStyle='#c7edcf';ctx.lineWidth=1.05;ctx.stroke(coast);
+    ctx.save();ctx.clip(coast,'evenodd');
     // Tonal land texture is illustrative, not an elevation dataset.
     for(let i=0;i<1000;i++){
       const lon=BOUNDS.west-2+(Math.sin(i*127.1)*.5+.5)*(this.spanLon+4),lat=BOUNDS.south-2+(Math.sin(i*311.7)*.5+.5)*(this.spanLat+4);
@@ -79,14 +89,31 @@ export class PacificMap{
   draw(){
     if(this.render3D){this.onDraw?.();return;}
     if(!this.width||!this.height||!this.base.width||!this.base.height||!this.frame)return;
+    if(this.baseDirty)this.drawBase();
     const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);ctx.clearRect(0,0,this.width,this.height);ctx.drawImage(this.base,0,0,this.width,this.height);
     ctx.save();this.clipRegion(ctx);
     if(this.run.env.cold>0)this.drawCold(ctx);
-    if(this.layers.track)this.drawTracks(ctx);
+    if(this.layers.track)this.drawTrackLayer(ctx);
     for(const s of this.frame.storms)this.weather.draw(ctx,this,s,this.time,this.layers,s.id===this.selected);
     for(const s of this.frame.storms)this.weather.marker(ctx,this,s,s.id===this.selected);
     ctx.restore();
     this.onDraw?.();
+  }
+  drawTrackLayer(ctx){
+    const layer=this.trackLayer??=document.createElement('canvas');
+    const {frame,run,selected}=this;
+    const cache=this.trackCache;
+    if(cache?.frame!==frame||cache.run!==run||cache.selected!==selected){
+      if(layer.width!==this.base.width||layer.height!==this.base.height){
+        layer.width=this.base.width;layer.height=this.base.height;
+      }
+      const track=layer.getContext('2d');
+      track.setTransform(this.dpr,0,0,this.dpr,0,0);
+      track.clearRect(0,0,this.width,this.height);
+      this.drawTracks(track);
+      this.trackCache={frame,run,selected};
+    }
+    ctx.drawImage(layer,0,0,this.width,this.height);
   }
   drawTracks(ctx){
     for(const s of this.frame.storms){

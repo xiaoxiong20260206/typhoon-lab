@@ -1,8 +1,8 @@
-import {model} from './world.js?v=c873c28d8d41';
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=c873c28d8d41';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=c873c28d8d41';
-import {PLACES} from './geo.js?v=c873c28d8d41';
-import {StormGame} from './game.js?v=c873c28d8d41';
+import {model} from './world.js?v=0889efec8e3d';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=0889efec8e3d';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=0889efec8e3d';
+import {PLACES} from './geo.js?v=0889efec8e3d';
+import {StormGame} from './game.js?v=0889efec8e3d';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -47,25 +47,44 @@ export class StormTheater{
       ring.forEach(([lon,lat],index)=>{const x=(lon+180)/360*canvas.width,y=(90-lat)/180*canvas.height;index?ctx.lineTo(x,y):ctx.moveTo(x,y);});
     }
     ctx.closePath();ctx.fill('evenodd');ctx.strokeStyle='#b9e3c2';ctx.lineWidth=2.2;ctx.stroke();
-    ctx.save();ctx.clip('evenodd');const rng=seeded(141);
-    for(let i=0;i<32000;i++){
-      const lat=Math.abs((rng()-.5)*160),humid=Math.max(.08,1-Math.abs(lat-18)/46);
-      const colors=humid>.45?['#9dcc6d26','#1f60302a','#d4d08b18']:['#c6b16b20','#335f3528','#d8e6b51a'];
-      ctx.fillStyle=colors[i%colors.length];ctx.beginPath();ctx.ellipse(rng()*canvas.width,rng()*canvas.height,5+rng()*28,2+rng()*10,-.62,0,TAU);ctx.fill();
-    }
-    for(let i=0;i<9000;i++){ctx.fillStyle=i%4?'#f1f2dd0d':'#061b1322';ctx.beginPath();ctx.ellipse(rng()*canvas.width,rng()*canvas.height,1+rng()*8,1+rng()*3,-.7,0,TAU);ctx.fill();}ctx.restore();
     const texture=new T.CanvasTexture(canvas);texture.encoding=T.sRGBEncoding;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
-    if(this.map.models.relief){
-      const img=new Image();
-      img.onload=()=>{
+    this.prepareTerrainDetail=()=>{
+      if(this.failed)return;
+      const image=this.map.models.relief?new Image():null;
+      let painted=false,loaded=false,index=0;
+      const rng=seeded(141);
+      const colors=['#9dcc6d26','#1f60302a','#d4d08b18'],dry=['#c6b16b20','#335f3528','#d8e6b51a'];
+      const applyRelief=()=>{
+        if(!painted||!loaded||this.failed)return;
         ctx.save();ctx.globalCompositeOperation='source-atop';
-        ctx.filter='saturate(1.38) contrast(1.14)';ctx.drawImage(img,0,0,4096,2048);ctx.restore();
+        ctx.filter='saturate(1.38) contrast(1.14)';ctx.drawImage(image,0,0,4096,2048);ctx.restore();
         texture.needsUpdate=true;this.dirty=true;
       };
-      img.decoding='async';
-      img.fetchPriority='low';
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{img.src=this.map.models.relief;}));
-    }
+      if(image){
+        image.onload=()=>{loaded=true;applyRelief();};
+        image.decoding='async';image.fetchPriority='low';image.src=this.map.models.relief;
+      }
+      ctx.save();ctx.clip('evenodd');
+      const paint=()=>{
+        if(this.failed){ctx.restore();return;}
+        const deadline=performance.now()+5;
+        do{
+          ctx.beginPath();
+          if(index<32000){
+            const lat=Math.abs((rng()-.5)*160),humid=Math.max(.08,1-Math.abs(lat-18)/46);
+            ctx.fillStyle=(humid>.45?colors:dry)[index%3];
+            ctx.ellipse(rng()*canvas.width,rng()*canvas.height,5+rng()*28,2+rng()*10,-.62,0,TAU);
+          }else{
+            ctx.fillStyle=(index-32000)%4?'#f1f2dd0d':'#061b1322';
+            ctx.ellipse(rng()*canvas.width,rng()*canvas.height,1+rng()*8,1+rng()*3,-.7,0,TAU);
+          }
+          ctx.fill();index++;
+        }while(index<41000&&(index%256!==0||performance.now()<deadline));
+        if(index<41000){setTimeout(paint,0);return;}
+        ctx.restore();painted=true;texture.needsUpdate=true;this.dirty=true;applyRelief();
+      };
+      setTimeout(paint,0);
+    };
     const globe=this.geometry();
     const land=new T.Mesh(globe,new T.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.08,bumpMap:texture,bumpScale:.18,roughness:.88,metalness:0,side:T.FrontSide}));land.scale.setScalar(1.002);this.scene.add(land);
     this.water=new T.Mesh(globe,new T.ShaderMaterial({uniforms:{time:{value:0}},vertexShader:`varying vec3 vP; varying vec3 vN; void main(){vP=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
@@ -280,6 +299,7 @@ export class StormTheater{
     this.settled=!moving;
     if(!this.dirty&&!moving&&(!playing||reduced))return;
     const changed=this.dirty;this.renderer.render(this.scene,this.camera);this.frameCount++;this.dirty=false;
+    if(this.prepareTerrainDetail){const prepare=this.prepareTerrainDetail;this.prepareTerrainDetail=null;requestAnimationFrame(prepare);}
     if(changed||this.labelClock>=.12){this.positionLabels();this.labelClock=0;}
   }
   screen(lon,lat,height=0){const p=vec(this.T,surfacePoint(lon,lat,height)).project(this.camera);return {x:(p.x+1)*this.canvas.clientWidth/2,y:(1-p.y)*this.canvas.clientHeight/2,z:p.z,front:this.frontFacing(lon,lat)};}

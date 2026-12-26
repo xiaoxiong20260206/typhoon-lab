@@ -6,25 +6,23 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/base.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/layout.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/compact.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/forge.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/theater.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/immersive.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/library.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/polish.css?v=c873c28d8d41">
-  <link rel="stylesheet" href="styles/japan-demo.css?v=c873c28d8d41">
-  <link rel="preload" as="fetch" crossorigin href="assets/land.json?v=c873c28d8d41">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=c873c28d8d41">
-  <link rel="preload" as="fetch" crossorigin href="assets/models.json?v=c873c28d8d41">
-  <script defer src="assets/vendor/three.min.js?v=c873c28d8d41"></script>
-  <script type="module" src="js/app.js?v=c873c28d8d41"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/base.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/layout.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/compact.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/forge.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/theater.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/immersive.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/library.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/polish.css?v=0889efec8e3d">
+  <link rel="stylesheet" href="styles/japan-demo.css?v=0889efec8e3d">
+  <link rel="preload" as="fetch" crossorigin fetchpriority="high" href="assets/land.json?v=0889efec8e3d">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=0889efec8e3d">
+  <script type="module" src="js/app.js?v=0889efec8e3d"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=c873c28d8d41" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=0889efec8e3d" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
     <nav><span id="buildTag" class="build-tag">v7.18.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
@@ -42,6 +40,7 @@
           <button data-scenario="ocean" class="scenario" aria-pressed="false"><span class="route-icon">∿</span><span><b>海上生命周期</b><small>从远海生成，到逐渐消散</small></span><span class="choice-dot"></span></button>
         </div>
         <button id="japanDemoButton" class="create-button" type="button" aria-haspopup="dialog">∞ 日本极限风暴</button>
+        <button id="cityDemoButton" class="create-button" type="button">东京湾 · 十二场叠加演示</button>
       </section>
       <section class="control-section environment">
         <div class="section-heading"><h3>环境实验</h3><span>ENVIRONMENT</span></div>
@@ -84,9 +83,11 @@
         <div id="rankModes" role="group" aria-label="推荐排序" hidden>
           <button data-rank="score">综合</button><button data-rank="count">台风最多</button>
           <button data-rank="wind">风速最大</button><button data-rank="impact">灾损最重</button>
+          <button data-rank="city">城区累积</button>
         </div>
         <div id="hotspots"></div>
-        <small>单场本站风速 ≥10 m/s 或雨强 ≥5 mm/h 计入叠加。模拟灾损指数按树木、屋顶受力及积水估算，非实际灾情或预报。</small>
+        <small>单场本站风速 ≥10 m/s 或雨强 ≥5 mm/h 计入叠加。「灾损 /100」是原街景分；「城区累积」另算多场强风雨持续造成的结构负荷。均为虚构模拟，非实况或预报。</small>
+        <button id="overlapCityDemo" type="button">体验东京湾 · 十二场叠加 ↗</button>
       </dialog>
       <div id="sceneActions" class="scene-actions immersive-only"><button id="stormLibraryButton" type="button" aria-haspopup="dialog">台风库 <span id="stormLibraryButtonCount">1/1</span></button><button id="gameButton" type="button" aria-pressed="false">跟随台风</button><label class="camera-control" for="cameraSelect">镜头<select id="cameraSelect"><option value="overview" selected>全域俯瞰</option><option value="follow">追随风暴</option><option value="eye">风眼近景</option><option value="orbit">电影巡航</option></select></label></div>
       <section id="stormSummary" class="storm-summary immersive-only" aria-label="当前风暴"><p id="summaryCategory"></p><h2 id="summaryName"></h2><p id="summaryNumbers"></p><p id="summaryStatus"></p><div class="summary-actions"><select id="stormSwitcher" aria-label="切换风暴"></select><button id="detailsButton" aria-controls="workspaceDrawer" aria-expanded="false">详细观测 ↗</button><button id="historyButton" type="button" aria-haspopup="dialog">我的台风 <span id="historyButtonCount">0/0</span></button></div></section>
@@ -102,10 +103,10 @@
           <button id="menuToggle" aria-controls="siteOptions" aria-expanded="false">观测菜单</button>
           <div id="siteOptions" hidden>
             <details name="observation"><summary>镜头视角</summary>
-              <nav><button data-cam="0">全景</button><button data-cam="1">街道</button><button id="windowView" data-cam="6" hidden>窗边</button><button data-cam="2">海岸</button><button data-cam="3">迎风</button><button data-cam="4">仰望</button><button data-cam="5">巡航</button></nav>
+              <nav><button data-cam="0">全景</button><button data-cam="1">街道</button><button id="windowView" data-cam="6" hidden>窗边</button><button data-cam="2">海岸</button><button data-cam="3">迎风</button><button data-cam="4">仰望</button><button data-cam="5">巡航</button><button id="cityView" data-cam="7" hidden>全城俯瞰</button></nav>
             </details>
             <details id="siteLocations" name="observation"><summary>地点与台风</summary>
-              <nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button></nav><nav id="cityScenes"><button id="findOverlap">叠加推荐</button><button id="tokyoStation">东京湾 · 全部</button><button id="shanghaiStation">上海 · 全部</button><button id="shanghai">上海 · 贝碧嘉</button><button id="infa">上海 · 烟花</button><button id="japan">东京 · 海贝思</button><button id="faxai">东京 · 法茜</button></nav>
+              <nav><button id="followSite">跟随台风</button><button id="lockSite">定在此处</button><button id="pinSite">地图选点</button></nav><nav id="cityScenes"><button id="findOverlap">叠加推荐</button><button id="tokyoStation">东京湾 · 全部</button><button id="shanghaiStation">上海 · 全部</button><button id="hachijoStation">八丈岛 · 全部</button><button id="shanghai">上海 · 贝碧嘉</button><button id="infa">上海 · 烟花</button><button id="japan">东京 · 海贝思</button><button id="faxai">东京 · 法茜</button></nav>
             </details>
             <details name="observation"><summary>实况与雷达</summary>
               <div class="readings"><b id="siteTitle"></b><p id="localWind"></p><small id="sitePhase"></small><br><small id="damage"></small><br><small id="contributors"></small></div>
@@ -126,6 +127,20 @@
           </div>
         </section>
         <small id="fictionBadge" hidden>虚构演示 · 峰值设定 ∞</small>
+        <section id="cityImpact" aria-label="虚构城区灾损" hidden>
+          <span id="cityImpactPlace">合成城区 · 虚构模拟，非实况</span>
+          <strong id="cityImpactTitle"></strong>
+          <p id="cityImpactStatus"></p>
+          <ul id="citySectors" aria-label="各区已坍塌建筑数"></ul>
+          <p id="streetImpactStatus"></p>
+          <nav id="cityImpactViews" aria-label="灾损视角">
+            <button type="button" data-impact-cam="7">全城</button><button type="button" data-impact-cam="1">街道</button>
+          </nav>
+          <div id="cityDemoControls" hidden>
+            <label id="cityExtremeOption"><input id="cityExtreme" type="checkbox">启用虚构 ∞ 终局</label>
+            <nav id="cityDemoStops" aria-label="城区演示阶段"></nav>
+          </div>
+        </section>
         <dialog id="stationDialog" aria-label="台风观测对比">
           <form method="dialog"><strong id="reportTitle"></strong><button>关闭</button></form>
           <p id="stationNote"></p><section id="stationRows"></section>

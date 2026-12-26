@@ -1,11 +1,12 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=c873c28d8d41';
-import {buildScene} from './impact.js?v=c873c28d8d41';
-import {PLACES} from './geo.js?v=c873c28d8d41';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=c873c28d8d41';
-import {CommentaryPlayback,commentaryCue} from './commentary.js?v=c873c28d8d41';
-import {audioPreference} from './sound.js?v=c873c28d8d41';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=0889efec8e3d';
+import {buildScene} from './impact.js?v=0889efec8e3d';
+import {PLACES} from './geo.js?v=0889efec8e3d';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=0889efec8e3d';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=0889efec8e3d';
+import {audioPreference} from './sound.js?v=0889efec8e3d';
+import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=0889efec8e3d';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=c873c28d8d41';
+import {distance,radiusAt,windRings} from './rules.js?v=0889efec8e3d';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -72,15 +73,16 @@ export function compareSites(mode,a,b){
 }
 export function bestWindow(data,mode='score'){
   let hour=-1,best;
+  const active=sample=>mode==='city'?sample?.overlap.count>=2:sample?.overlap.score>0;
   data.forEach((v,i)=>{
-    if(!v.overlap.score)return;
-    const candidate={score:v.overlap.score,count:v.overlap.count,wind:v.wind,rain:v.rain,impact:impactIndex(v)};
+    if(!active(v))return;
+    const candidate={score:v.overlap.score,count:v.overlap.count,wind:v.wind,rain:v.rain,impact:impactIndex(v),city:v.cityDamage??0};
     if(!best||compareSites(mode,candidate,best)<0){best=candidate;hour=i;}
   });
   if(hour<0)return null;
   let start=hour,end=hour;
-  while(data[start-1]?.overlap.score)start--;
-  while(data[end+1]?.overlap.score)end++;
+  while(active(data[start-1]))start--;
+  while(active(data[end+1]))end++;
   return {...best,hour,start,end};
 }
 
@@ -90,14 +92,18 @@ export function observe(frames,ids,storm,point,isLand){
   const peaks=new Map(),events=[];
   let peak=0,total=0,lastLand,accum=0,lastRain=0,swell=0,dir=0;
   const origin=point?null:frames.find(f=>f.storms.some(s=>s.sourceId===storm.sourceId))?.storms.find(s=>s.sourceId===storm.sourceId);
-  let gridStress=0;
+  let gridStress=0,cityDose=0;
   let junction=point&&district(point.lon,point.lat)===PILOT_REGION?[0,0,0,0]:null;
+  const fixedLand=point?isLand(point.lon,point.lat):null;
+  const nearCoast=(lon,lat,land)=>Array.from({length:8},(_,index)=>index*Math.PI/4)
+    .some(angle=>isLand(lon+.22*Math.cos(angle),lat+.22*Math.sin(angle))!==land);
+  const fixedCoast=point?!!point.island||nearCoast(point.lon,point.lat,fixedLand):null;
   const data=frames.map(({storms},hour)=>{
     const target=storms.find(s=>s.sourceId===storm.sourceId);
     const s=target||origin||storm;
     const lon=point?.lon??s.lon,lat=point?.lat??s.lat;
-    const land=isLand(lon,lat);
-    const coast=point?.island||Array.from({length:8},(_,i)=>i*Math.PI/4).some(a=>isLand(lon+.22*Math.cos(a),lat+.22*Math.sin(a))!==land);
+    const land=fixedLand??isLand(lon,lat);
+    const coast=fixedCoast??nearCoast(lon,lat,land);
     if(!point&&target&&target.status!=='dissipated'&&lastLand!==undefined&&land!==lastLand)
       events.push({hour,label:land?'登陆':'出海'});
     if(target)lastLand=land;
@@ -119,6 +125,7 @@ export function observe(frames,ids,storm,point,isLand){
     hits.sort((a,b)=>b.wind-a.wind);
     const combined=combineWind(hits,dir),wind=combined.wind;
     const districtName=district(lon,lat);
+    const urban=!!(land||point?.island||districtName);
     const area=point?'station':districtName||((land||coast?'land':'water')+Math.round(lon*2)+':'+Math.round(lat*2));
     if(!point)peak=treeLoad=roofLoad=exposure.get(area)||0;
     peak=Math.max(peak,wind);
@@ -137,11 +144,13 @@ export function observe(frames,ids,storm,point,isLand){
       soil=clamp(soil*.976+interval/340,0,1);
       pond=Math.max(0,pond*.962+interval*(.48+.52*soil)-5);
       fatigue=fatigue*.94+Math.max(0,gust-17)**2/650;
+      if(urban)cityDose+=compoundExposure(hits);
     }
     treeLoad=Math.max(treeLoad,gust*(1+.18*soil));
     roofLoad=Math.max(roofLoad,gust+Math.min(5,fatigue));
     gridStress=Math.max(gust,gridStress-(gust<12&&pond<30?1.5:0));
     return {area,wind,rain,peak,total,treeLoad,roofLoad,pond,lon,lat,land,coast,hits,dir,eye,swell,accum,gridStress,junction,
+      cityDose,cityDamage:cityProgress(cityDose),urban,
       grade:target?describe(target).name:'待生成',pressure:target?.pressure,
       overlap:overlap(hits,wind,rain),terrain:coast?.5:land||point?.name?1:0,status:target?.status};
   });
@@ -258,6 +267,18 @@ export class StormGame{
    };
    $('peakWind').onclick=()=>this.seek(this.peakTime);
    for(const b of hud.querySelectorAll('[data-cam]'))b.onclick=()=>this.camera(+b.dataset.cam,true);
+   this.citySectorLabels=CITY_SECTORS.map(name=>{
+     const label=document.createElement('li');
+     label.textContent=name;
+     $('citySectors').append(label);
+     return label;
+   });
+   for(const button of hud.querySelectorAll('[data-impact-cam]'))button.onclick=()=>this.camera(+button.dataset.impactCam,true);
+   $('cityExtreme').onchange=()=>{
+     this.extremeCity=!!this.cityScenario?.window&&$('cityExtreme').checked;
+     this.still=null;
+     this.updateCityStops();
+   };
    const toggle=$('menuToggle'),options=$('siteOptions');
    const menu=open=>{
      options.hidden=!open;
@@ -295,6 +316,7 @@ export class StormGame{
  }
  seek(hour){
    this.play=false;this.hour=hour;this.still=null;this.windowNoteUntil=0;
+   this.motionTime=this.driftX=this.driftZ=0;
    this.commentary.skipAtNextFrame();
    this.stopVoice();
  }
@@ -304,17 +326,30 @@ export class StormGame{
    this.heldShot=null;
    this.cam=i;this.angle=0;this.zoom=1;
    for(const b of document.querySelectorAll('[data-cam]'))b.setAttribute('aria-pressed',+b.dataset.cam===i);
+   for(const b of $('cityImpactViews').children)b.setAttribute('aria-pressed',+b.dataset.impactCam===i);
+ }
+
+ updateCityStops(){
+   const stops=this.site.cityDemo?CITY_DEMO_STOPS.map(([hour,label])=>[hour,!this.extremeCity&&label==='终局'?'有限对照':label]):
+     cityMilestones(this.data,this.cityScenario,this.extremeCity);
+   $('cityDemoStops').replaceChildren(...stops.map(([hour,label])=>{
+     const button=document.createElement('button');
+     button.type='button';button.textContent=label;button.title='+'+hour+'h';
+     button.onclick=()=>this.seek(hour);
+     return button;
+   }));
  }
 
  enter(site){
    this.render??=buildScene(this.theater.T,this.map.models);
    this.flashTime=null;this.nextFlash=0;this.site=site;this.hour=site.hour;this.active=true;this.play=!!site.example;this.camera(0);
    $('fictionBadge').hidden=!site.fiction;
-   $('siteLocations').hidden=!!site.fiction;
+   $('siteLocations').hidden=!!(site.fiction||site.cityDemo);
    $('gameExit').textContent=site.fiction?'返回日本全域':'返回地图';
    this.station=null;
    this.configure(site.point);
    if(site.point?.island)this.camera(2);
+   if(this.citywide&&(site.cityDemo||site.point?.cityMode))this.camera(7);
    for(const b of document.querySelectorAll('#cityScenes button'))b.setAttribute('aria-pressed',b.id===site.example);
    if(site.example)this.hour=Math.max(0,this.peakTime-8);
    $('lockSite').onclick=()=>this.configure(this.station||{lon:this.lon,lat:this.lat});
@@ -454,7 +489,8 @@ export class StormGame{
      const track=document.createElement('button');
      track.textContent='跟随';
      track.onclick=()=>{this.site.storm=storm;this.configure(null);dialog.close();};
-     line.append(track);return line;
+     if(!this.site.cityDemo&&!this.site.fiction)line.append(track);
+     return line;
    }));
    dialog.showModal();
  }
@@ -474,6 +510,16 @@ export class StormGame{
    $('stationList').textContent=(this.follow?'选台风':'报告')+' · '+ids.size;
    $('stationList').hidden=this.follow&&ids.size<2;
    const {data,events}=observe(frames,ids,storm,point,(x,y)=>this.map.isLand(x,y));
+   this.citywide=!!(point&&(this.site.cityDemo||data[0].urban&&data.some(sample=>sample.overlap.count>=2)));
+   this.cityScenario=this.citywide?cityScenario(data,this.site.cityDemo):{window:null};
+   this.extremeCity=!!this.site.cityDemo;
+   $('cityExtreme').checked=this.extremeCity;
+   $('cityExtremeOption').hidden=!this.cityScenario.window;
+   $('cityDemoControls').hidden=!this.citywide;
+   $('cityImpact').hidden=!this.citywide;
+   $('cityView').hidden=!this.citywide;
+   if(this.citywide)writeLabel('cityImpactPlace',(district(point.lon,point.lat)||point.name||'地图定点')+' · 合成城区 · 虚构模拟，非实况');
+   if(!this.citywide&&this.cam===7)this.camera(0);
    this.report=stationReport(frames,ids,data);
    const strip=$('impactStrip');
    strip.hidden=this.follow||ids.size<2;
@@ -487,6 +533,7 @@ export class StormGame{
    }
    this.stripHour=-1;
    this.data=data;this.end=data.length-1;
+   if(this.citywide)this.updateCityStops();
    const maxAt=key=>data.reduce((best,v,i)=>v[key]>data[best][key]?i:best,0);
    this.peakTime=maxAt('wind');
    $('peakWind').disabled=!data[this.peakTime].wind;
@@ -576,7 +623,14 @@ export class StormGame{
    writeLabel('siteRate',rate+'×');
    writeLabel('liveCue',this.auto?highlightAt(this.cues,this.hour).label:'');
    const v={};
-   v.collapse=this.site.collapseAt?.(this.hour)??0;
+   const finite=this.citywide?a.cityDamage+f*(b.cityDamage-a.cityDamage):0;
+   const window=this.cityScenario.window;
+   const infinity=!!(this.citywide&&this.extremeCity&&window&&this.hour>=window.end);
+   const ramping=!!(this.citywide&&this.extremeCity&&window&&this.hour>window.start);
+   const progress=fictionalProgress(this.hour,finite,this.citywide&&this.extremeCity,window);
+   v.citywide=this.citywide;
+   v.cityDamage=progress;
+   v.collapse=Math.max(this.site.collapseAt?.(this.hour)??0,progress);
    v.gridStress=a.gridStress+f*(b.gridStress-a.gridStress);
    v.cross=a.hits[1];
    v.overlap=a.overlap.load+f*(b.overlap.load-a.overlap.load);
@@ -598,7 +652,7 @@ export class StormGame{
    writeLabel('sitePhase',phase+' · '+(v.wind<.3?'静风':from+'风 '+beaufort(v.wind)+' 级')+
      (v.junctionStage?' · '+v.junctionStage:''));
    const {storm,example,ids}=this.site;
-   $('siteTitle').textContent=this.site.fiction?'东京湾 · 虚构 '+displayName(storm):this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
+   $('siteTitle').textContent=this.site.cityDemo?'东京湾 · 十二场虚构风暴':this.site.fiction?'东京湾 · 虚构 '+displayName(storm):this.follow?'跟随 · '+displayName(storm)+(a.status==='dissipated'?' · 已消散':!a.status?' · 待生成':' · 最大风速带'):
      (this.region||this.station?.name||'定点')+' · '+(example?this.site.point.year+' '+displayName(storm):ids.size+' 场台风');
    if(this.chips.size&&this.stripHour!==i){
      this.stripHour=i;
@@ -618,6 +672,24 @@ export class StormGame{
    this.junction=v.junction?{runoff:v.junction,stage:v.junctionStage,rain:v.rain}:null;
    if(this.region)v.terrain=.5;
    this.damage=this.render(this.theater.renderer,this,v,reduced);
+   this.cityImpact=null;
+   if(this.citywide){
+     const stage=cityStage(progress,infinity,ramping);
+     this.cityImpact={...this.damage.citywide,progress,finite,active:a.overlap.count,infinity,stage};
+     const {collapsed,total,sectors}=this.cityImpact;
+     writeLabel('cityImpactTitle',stage);
+     const percent=infinity?100:Math.min(99,Math.round(progress*100));
+     writeLabel('cityImpactStatus','同时影响 '+a.overlap.count+' / '+ids.size+' 场 · 城区负荷 '+percent+'% · 坍塌 '+collapsed+'/'+total);
+     const street=this.damage.street;
+     $('streetImpactStatus').hidden=this.cam===7;
+     writeLabel('streetImpactStatus','街道 · 受损 '+street.damaged+' · 坍塌 '+street.collapsed+'/'+street.total);
+     this.citySectorLabels.forEach((label,index)=>{
+       const sector=sectors[index];
+       const text=CITY_SECTORS[index]+' '+sector.collapsed+'/20';
+       if(label.textContent!==text)label.textContent=text;
+       label.dataset.level=sector.collapsed===20?'lost':sector.collapsed||sector.damaged?'damage':'safe';
+     });
+   }
    const now=performance.now(),previous=this.data[Math.max(0,i-1)],next=this.upcoming;
    this.caption=commentaryCue(v,{...previous,eye:a.eye||previous.eye},{
      follow:this.follow,city:this.city,water:!this.city||this.coast,hits:a.hits,overlapCount:a.overlap.count,
@@ -633,14 +705,14 @@ export class StormGame{
    }
    this.swell=v.swell;
    this.narrate();
-   writeLabel('localWind',(this.site.fiction?'渲染值 · ':'')+v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
+   writeLabel('localWind',(this.site.fiction||this.site.cityDemo?'渲染值 · ':'')+v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
    writeLabel('damage',this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs+
-     (this.site.fiction?' · 坍塌 '+this.damage.collapsed:''):this.follow?'':' · 外海'));
+     (this.site.fiction||this.citywide?' · 坍塌 '+this.damage.collapsed:''):this.follow?'':' · 外海'));
    writeLabel('localTime','+'+this.hour.toFixed(1)+'h');
    $('localHour').value=this.hour;
    writeLabel('localPlay',this.play?'暂停':this.hour>=this.end?'重播':'播放');
-   if(finishing&&this.hour===this.end&&!this.follow&&!this.site.fiction&&!$('stationDialog').open)this.compare();
+   if(finishing&&this.hour===this.end&&!this.follow&&!this.site.fiction&&!this.site.cityDemo&&!this.extremeCity&&!$('stationDialog').open)this.compare();
    this.notify();
  }
- get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,pond:this.pond,region:this.region,city:this.city,cityGeometry:this.cityGeometry,junction:this.junction};}
+ get diagnostics(){return {follow:this.follow,lon:this.lon,lat:this.lat,active:this.active,cam:this.cam,hour:this.hour,wind:this.wind,damage:this.damage,pond:this.pond,region:this.region,city:this.city,cityGeometry:this.cityGeometry,junction:this.junction,cityImpact:this.cityImpact};}
 }

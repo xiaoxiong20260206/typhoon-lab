@@ -1,4 +1,4 @@
-import {clamp} from './rules.js?v=c873c28d8d41';
+import {clamp} from './rules.js?v=0889efec8e3d';
 
 export const DEMO_END=48;
 export const DEMO_ROUTE=[
