@@ -1,17 +1,17 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=90a9a7769273';
-import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=90a9a7769273';
-import {makeLandTest} from './geo.js?v=90a9a7769273';
-import {experimentNames,localizeNames} from './names.js?v=90a9a7769273';
-import {PacificMap} from './map.js?v=90a9a7769273';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=90a9a7769273';
-import {bindForge} from './forge.js?v=90a9a7769273';
-import {bindStormLibrary} from './library.js?v=90a9a7769273';
-import {StormSound,audioPreference} from './sound.js?v=90a9a7769273';
-import {initShell} from './shell.js?v=90a9a7769273';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=90a9a7769273';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=90a9a7769273';
-import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=90a9a7769273';
-import {makeCityDemo} from './collapse.js?v=90a9a7769273';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=d825d166a298';
+import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=d825d166a298';
+import {makeLandTest} from './geo.js?v=d825d166a298';
+import {experimentNames,localizeNames} from './names.js?v=d825d166a298';
+import {PacificMap} from './map.js?v=d825d166a298';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=d825d166a298';
+import {bindForge} from './forge.js?v=d825d166a298';
+import {bindStormLibrary} from './library.js?v=d825d166a298';
+import {StormSound,audioPreference} from './sound.js?v=d825d166a298';
+import {initShell} from './shell.js?v=d825d166a298';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=d825d166a298';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=d825d166a298';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=d825d166a298';
+import {makeCityDemo} from './collapse.js?v=d825d166a298';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -101,7 +101,7 @@ async function init(){
 let theaterAssets,theaterInit;
 function loadTheaterAssets(){
   return theaterAssets??=Promise.all([
-    import('./theater.js?v=90a9a7769273'),
+    import('./theater.js?v=d825d166a298'),
     get('assets/models.json').catch(()=>({})),
     new Promise((resolve,reject)=>{
       if(window.THREE){resolve();return;}
@@ -154,7 +154,7 @@ function updateGameHud(){
   }
 }
 function rebuild(){
-  run=simulate({scenario:state.scenario,env:state.env,seeds:state.seeds,names,isLand,pair:$('pair').checked});
+  run=simulate({scenario:state.scenario,env:state.env,seeds:state.seeds,names,isLand});
   state.hour=Math.min(state.hour,endHour());
   map.run=run;map.weather.rain.clear();refresh();
 }
@@ -358,7 +358,6 @@ function bind(){
   $('renderToggle').addEventListener('click',async()=>{if(!theater)await initTheater();else set3D(!theater.active);});
   document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{theater?.setMode(button.dataset.view);document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});sound.cue();updatePlayback();}));
   if(!document.body.classList.contains('immersive'))$('forgeButton').after($('gameButton'));
-  $('pair').onchange=()=>{state.playing=false;rebuild();};
   const scenes={
     japan:['2019278N16165',139.75,35.62,2019],faxai:['CMA-2762474',139.75,35.62,2019],
     shanghai:['2024253N11148',121.49,31.24,2024],infa:['2021197N17135',121.49,31.24,2021]
@@ -463,7 +462,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=90a9a7769273');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=d825d166a298');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){

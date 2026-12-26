@@ -1,6 +1,7 @@
-import {$} from './panels.js?v=90a9a7769273';
-import {describe,displayName} from './rules.js?v=90a9a7769273';
-import {cleanCustomName} from './naming.js?v=90a9a7769273';
+import {$} from './panels.js?v=d825d166a298';
+import {describe,displayName} from './rules.js?v=d825d166a298';
+import {cleanCustomName} from './naming.js?v=d825d166a298';
+import {sourceLabel,sourceNote} from './provenance.js?v=d825d166a298';
 
 const stormLabel=storm=>displayName(storm);
 
@@ -31,7 +32,7 @@ export function bindStormLibrary(callbacks){
     kindLabel.textContent=kind==='mine'?'我的':kind==='official'?'官方':'实验';
     title.append(kindLabel);
     const category=describe(storm);
-    meta.textContent=[category.name,storm.id===view.selectedId?'当前观测':'点击查看',storm.official?(storm.official.source?.agency==='CMA'?'中央气象台重放':'IBTrACS 重放'):(storm.number||storm.invest)].filter(Boolean).join(' · ');
+    meta.textContent=[category.name,sourceLabel(storm),storm.id===view.selectedId?'当前观测':'点击查看',sourceNote(storm),storm.number||storm.invest].filter(Boolean).join(' · ');
     container.append(title,meta);
   }
 

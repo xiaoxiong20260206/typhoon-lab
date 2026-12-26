@@ -1,6 +1,6 @@
-import {clamp,describe} from './rules.js?v=90a9a7769273';
-import {DEFAULT_NAMES} from './names.js?v=90a9a7769273';
-import {cleanCustomName} from './naming.js?v=90a9a7769273';
+import {clamp,describe} from './rules.js?v=d825d166a298';
+import {DEFAULT_NAMES} from './names.js?v=d825d166a298';
+import {cleanCustomName} from './naming.js?v=d825d166a298';
 
 export const DEFAULT_ENV=Object.freeze({sst:29.5,shear:9,cold:65,size:1.2});
 export const SCENARIOS=Object.freeze({
@@ -89,6 +89,7 @@ export function simulate(options={}){
       name:official?{cn:official.nameZh||official.name,en:official.name}:customName?{cn:customName,en:customName}:null,
       custom:!!customName&&!official,namedAt:official||customName?bornAt:null,
       bornAt,scenario:seed.scenario||scenario,
+      sourceType:official?'official_replay':infinite?'fictional_demo':'synthetic',
       lon:official?official.points[0][1]/10:clamp(seed.lon,102,172),lat:official?official.points[0][2]/10:clamp(seed.lat,3,53),
       wind:official?official.points[0][3]/10:(infinite?75:(seed.wind??9)),infinite,size:seed.size??env.size,
       sst:official?null:(seed.sst??env.sst),shear:official?null:(seed.shear??env.shear),
@@ -154,30 +155,10 @@ export function simulate(options={}){
         event(events,hour,s,'环流消散，风雨影响结束');
       }
     }
-    // Educational two-vortex approximation, never move historical tracks.
-    if(options.pair){
-      const live=storms.filter(s=>!s.official&&s.bornAt<hour&&s.status==='tropical'&&s.wind>=10.8);
-      const used=new Set();
-      for(const a of live)for(const b of live){
-        if(a.id>=b.id||used.has(a)||used.has(b))continue;
-        const cos=Math.cos((a.lat+b.lat)*Math.PI/360);
-        const x=(b.lon-a.lon)*cos,y=b.lat-a.lat,d=Math.hypot(x,y)*111.2;
-        if(d>1100)continue;
-        used.add(a);used.add(b);
-        if(d<90){
-          const [keep,lost]=a.wind>=b.wind?[a,b]:[b,a];
-          keep.size=Math.min(2,Math.hypot(keep.size,lost.size*.6));
-          Object.assign(lost,{status:'dissipated',dissipatedAt:hour,mergedInto:keep.id,wind:0,pressure:1010,cause:'合并到 #'+keep.id});
-          event(events,hour,keep,'双台风合并：吸收 #'+lost.id);continue;
-        }
-        const k=(1-d/1100)*.045;
-        for(const [s,f] of [[a,1],[b,-1]]){
-          s.lon=clamp(s.lon+f*k*(y+x*.32)/cos,102,172);
-          s.lat=clamp(s.lat+f*k*(-x+y*.32),3,53);
-          s.onLand=isLand(s.lon,s.lat);
-        }
-      }
-    }
+    // Multiple systems remain independent. Their combined wind, rain and site
+    // load are calculated by the observation/effects layers, never by the core
+    // lifecycle model. This keeps replay deterministic and avoids implying a
+    // full vortex-interaction model.
     frames.push({hour,storms:structuredClone(storms.filter(s=>s.bornAt<=hour))});
   }
   return {frames,events,env,scenario};

@@ -1,12 +1,12 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=90a9a7769273';
-import {buildScene} from './impact.js?v=90a9a7769273';
-import {PLACES} from './geo.js?v=90a9a7769273';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=90a9a7769273';
-import {CommentaryPlayback,commentaryCue} from './commentary.js?v=90a9a7769273';
-import {audioPreference} from './sound.js?v=90a9a7769273';
-import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=90a9a7769273';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=d825d166a298';
+import {buildScene} from './impact.js?v=d825d166a298';
+import {PLACES} from './geo.js?v=d825d166a298';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=d825d166a298';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=d825d166a298';
+import {audioPreference} from './sound.js?v=d825d166a298';
+import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=d825d166a298';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=90a9a7769273';
+import {distance,radiusAt,windRings} from './rules.js?v=d825d166a298';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){

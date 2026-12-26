@@ -1,5 +1,6 @@
-import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=90a9a7769273';
-import {PLACES} from './geo.js?v=90a9a7769273';
+import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=d825d166a298';
+import {PLACES} from './geo.js?v=d825d166a298';
+import {sourceLabel} from './provenance.js?v=d825d166a298';
 
 export const $=id=>document.getElementById(id);
 export const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,7 +11,7 @@ export function updatePanels(run,hour,selected,onSelect){
   const details=!document.body.classList.contains('immersive')||$('workspaceDrawer').open;
   set('stormName',summaryName(s));
   set('stormEnglish',s.name?.en.toUpperCase()||(s.number?'TROPICAL DEPRESSION':'TROPICAL DISTURBANCE'));
-  set('stormCategory',cat.name);$('stormCategory').style.color=cat.color;
+  set('stormCategory',`${cat.name} · ${sourceLabel(s)}`);$('stormCategory').style.color=cat.color;
   set('stormNumber',`${s.number||s.invest}${s.retired?' · 停编':''}`);
   set('windLevel',s.status==='dissipated'?'—':s.infinite?'∞':`${beaufort(s.wind)}${beaufort(s.wind)>=18?'+':''}`);
   $('windSpeed').innerHTML=`${formatWind(s.wind,s.infinite)}<small>m/s</small>`;
