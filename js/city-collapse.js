@@ -1,4 +1,4 @@
-import {buildingFailure,CITY_SECTORS} from './collapse.js?v=f24a7a07e70b';
+import {buildingFailure,CITY_SECTORS} from './collapse.js?v=8e5a5caa83d4';
 
 export function createCityCollapse(T){
   const group=new T.Group(),geometry=new T.BoxGeometry();

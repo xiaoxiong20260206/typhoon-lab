@@ -6,6 +6,7 @@ body:not(.immersive) .experiment-compare{display:none}
 .experiment-compare :is(td,th){text-align:left;padding:6px;border-bottom:1px solid #496261}
 .experiment-compare button{padding:8px 12px;min-height:44px}
 #siteQuick{flex:none;color:#e4eded}
+body.immersive #sceneActions:has(#siteQuick[open]){z-index:5}
 #siteQuick summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;white-space:nowrap;padding:7px 12px;min-height:40px;border:1px solid transparent;border-radius:7px;font-size:.86rem}
 #siteQuick summary:hover,#siteQuick[open] summary{background:#19343e;border-color:#3e5962;color:#f3e5c5}
 #siteQuick summary::-webkit-details-marker{display:none}
