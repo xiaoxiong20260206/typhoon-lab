@@ -1,17 +1,17 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=0889efec8e3d';
-import {summaryName,displayName,asymmetry} from './rules.js?v=0889efec8e3d';
-import {makeLandTest} from './geo.js?v=0889efec8e3d';
-import {experimentNames,localizeNames} from './names.js?v=0889efec8e3d';
-import {PacificMap} from './map.js?v=0889efec8e3d';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=0889efec8e3d';
-import {bindForge} from './forge.js?v=0889efec8e3d';
-import {bindStormLibrary} from './library.js?v=0889efec8e3d';
-import {StormSound,audioPreference} from './sound.js?v=0889efec8e3d';
-import {initShell} from './shell.js?v=0889efec8e3d';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=0889efec8e3d';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=0889efec8e3d';
-import {bindJapanDemo,japanStorm,japanDamage,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=0889efec8e3d';
-import {makeCityDemo} from './collapse.js?v=0889efec8e3d';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=06f8dcbeaa3c';
+import {summaryName,displayName,asymmetry} from './rules.js?v=06f8dcbeaa3c';
+import {makeLandTest} from './geo.js?v=06f8dcbeaa3c';
+import {experimentNames,localizeNames} from './names.js?v=06f8dcbeaa3c';
+import {PacificMap} from './map.js?v=06f8dcbeaa3c';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=06f8dcbeaa3c';
+import {bindForge} from './forge.js?v=06f8dcbeaa3c';
+import {bindStormLibrary} from './library.js?v=06f8dcbeaa3c';
+import {StormSound,audioPreference} from './sound.js?v=06f8dcbeaa3c';
+import {initShell} from './shell.js?v=06f8dcbeaa3c';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=06f8dcbeaa3c';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=06f8dcbeaa3c';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=06f8dcbeaa3c';
+import {makeCityDemo} from './collapse.js?v=06f8dcbeaa3c';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -101,7 +101,7 @@ async function init(){
 let theaterAssets,theaterInit;
 function loadTheaterAssets(){
   return theaterAssets??=Promise.all([
-    import('./theater.js?v=0889efec8e3d'),
+    import('./theater.js?v=06f8dcbeaa3c'),
     get('assets/models.json').catch(()=>({})),
     new Promise((resolve,reject)=>{
       if(window.THREE){resolve();return;}
@@ -368,7 +368,7 @@ function bind(){
   let returnToCity2D=false;
   const japanDemo=bindJapanDemo(map.polygons,{
     onOpen:()=>{shell.close();state.playing=false;setCreating(false);updatePlayback();},
-    onTokyo:async(hour,close)=>{
+    onTokyo:async(hour,close,scenario)=>{
       const was3D=map.render3D;
       if(!theater)await initTheater();
       if(!theater||theater.failed)return false;
@@ -378,12 +378,12 @@ function bind(){
       }
       if(!theater.active)set3D(true);
       const [,lon,lat]=JAPAN_SITES.find(([name])=>name==='东京湾');
-      const frames=Array.from({length:DEMO_END+1},(_,time)=>({storms:[japanStorm(time)]}));
+      const frames=Array.from({length:DEMO_END+1},(_,time)=>({storms:[japanRenderStorm(time)]}));
       const storm=frames[0].storms[0];
       returnToJapan2D=!was3D;
       close();
       theater.enterGame({frames,storm,ids:new Set([storm.sourceId]),point:{lon,lat},hour,fiction:true,
-        collapseAt:time=>japanDamage(time,lon,lat)});
+        collapseAt:time=>scenario.damageAt(time,lon,lat)});
       theater.game.camera(1);
       return true;
     }
@@ -463,7 +463,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=0889efec8e3d');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=06f8dcbeaa3c');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){

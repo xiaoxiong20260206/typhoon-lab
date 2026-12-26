@@ -1,11 +1,11 @@
-import {clamp} from './rules.js?v=0889efec8e3d';
-import {model} from './world.js?v=0889efec8e3d';
-import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=0889efec8e3d';
-import {cityDetail} from './city-detail.js?v=0889efec8e3d';
-import {createCityCollapse} from './city-collapse.js?v=0889efec8e3d';
-import {streetFailure} from './collapse.js?v=0889efec8e3d';
-import {batchBuildingDetails} from './street-batches.js?v=0889efec8e3d';
-import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=0889efec8e3d';
+import {clamp} from './rules.js?v=06f8dcbeaa3c';
+import {model} from './world.js?v=06f8dcbeaa3c';
+import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=06f8dcbeaa3c';
+import {cityDetail} from './city-detail.js?v=06f8dcbeaa3c';
+import {createCityCollapse} from './city-collapse.js?v=06f8dcbeaa3c';
+import {streetFailure} from './collapse.js?v=06f8dcbeaa3c';
+import {batchBuildingDetails} from './street-batches.js?v=06f8dcbeaa3c';
+import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=06f8dcbeaa3c';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);
@@ -772,7 +772,7 @@ export function buildScene(T,models){
     Math.abs(x)<=10&&z>=-16||z===JUNCTION_Z&&Math.abs(x)<=30||
     z===-5&&x===20||z===-27&&x===-10)||tokyo&&x===10&&z===-5;
   const roofHeightScale=(shanghai,tokyo)=>tokyo?.62:shanghai?1.13:1;
-  let detail,detailChecked=false,balconies,balconyRegion,balconyPlacements,detailSet;
+  let detail,detailChecked=false,balconies,sidewalkDetails,planterDetails,balconyRegion,balconyPlacements,detailSet;
   function installDetail(){
     detailChecked=true;
     detail=cityDetail(T,models.city,environment);
@@ -803,7 +803,9 @@ export function buildScene(T,models){
       return fronts;
     };
     balconies=detail.props('balcony',balconyPlacements(false,false));
-    city.add(detail.props('sidewalk',sidewalk),detail.props('planter',planters),balconies);
+    sidewalkDetails=detail.props('sidewalk',sidewalk);
+    planterDetails=detail.props('planter',planters);
+    city.add(sidewalkDetails,planterDetails,balconies);
     detailSet={sidewalk:sidewalk.length,planters:planters.length,balconies:0};
   }
   return (renderer,m,v,reduced)=>{
@@ -823,8 +825,9 @@ export function buildScene(T,models){
     if(land&&models.city&&!detailChecked)installDetail();
     const fineView=m.cam===1||m.cam===6;
     const lowDetail=m.theater.quality==='low';
+    const collapseVisibility=clamp((v.cityDamage-.18)/.68,0,1);
     if(balconies){
-      balconies.visible=fineView&&!lowDetail&&v.cityDamage<.16&&v.collapse<.3;
+      balconies.visible=fineView&&!lowDetail&&collapseVisibility<.62;
       if(balconyRegion!==m.region){
         balconyRegion=m.region;
         const placements=balconyPlacements(m.region==='上海 · 黄浦江',m.region==='东京湾');
@@ -832,6 +835,8 @@ export function buildScene(T,models){
         detailSet.balconies=placements.length;
       }
     }
+    if(sidewalkDetails)sidewalkDetails.visible=fineView&&!lowDetail&&collapseVisibility<.82;
+    if(planterDetails)planterDetails.visible=fineView&&!lowDetail&&collapseVisibility<.72;
     let fineCars=0;
     const pilot=land&&m.region===PILOT_REGION;
     sh.visible=pilot;tokyo.visible=m.region==='东京湾';
@@ -877,11 +882,23 @@ export function buildScene(T,models){
     const heading=v.cross?.dir||0,cross=Math.min(.75,(v.cross?.wind||0)*.012*(1+.45*v.overlap));
     water.interference.value.set(Math.cos(heading),-Math.sin(heading),cross);
     const surface=(x,z)=>waveHeight(x,z,t,water.storm.value,v.dir,cross,heading);
-    for(const {car,simple,fine,start,parkedAngle,side,j} of cars){
+    let vehiclesDamaged=0,vehiclesLost=0;
+    for(const item of cars){
+      const {car,simple,fine,start,parkedAngle,side,j}=item;
+      const localResistance=.28+(j%5)*.085;
+      const roadFailure=streetFailure(cityFailure,start.x,-start.z*.1-2,localResistance);
+      const waterDamage=clamp((v.pond-70-j*5)/150,0,1);
+      const wreck=clamp(Math.max(roadFailure,waterDamage*.72),0,1);
+      item.wreck=wreck;
+      vehiclesDamaged+=+(wreck>.14);
+      vehiclesLost+=+(wreck>.86);
       if(fine){
-        fine.visible=land&&fineView&&j<(lowDetail?1:3);
-        simple.visible=!fine.visible;
-        fineCars+=+fine.visible;
+        const visible=land&&fineView&&j<(lowDetail?1:3)&&wreck<.9;
+        fine.visible=visible;
+        simple.visible=land&&!visible&&wreck<.9;
+        fineCars+=+visible;
+      }else{
+        simple.visible=land&&wreck<.9;
       }
       const float=m.follow?0:clamp((v.pond-95-j*6)/160,0,1);
       car.position.copy(start);
@@ -892,7 +909,14 @@ export function buildScene(T,models){
       car.position.y+=float*(.57+.05*Math.sin(t+j));
       car.position.x+=float*dx*1.3;
       car.position.z+=float*dz*3;
-      car.rotation.set(float*.055*Math.sin(t+j),parkedAngle+float*side*.43,float*.045*Math.cos(t+j));
+      const crushed=Math.max(0,wreck-.18)/.82;
+      car.position.y-=crushed*.42;
+      car.position.x+=crushed*dx*(.5+j%3*.18);
+      car.position.z+=crushed*dz*(.35+j%2*.22);
+      car.scale.set(1-crushed*.16,1-crushed*.48,1-crushed*.12);
+      car.rotation.set(float*.055*Math.sin(t+j)+crushed*.38*Math.sin(j+1),
+        parkedAngle+float*side*.43+crushed*(side?.18:-.14),
+        float*.045*Math.cos(t+j)+crushed*(j%2?.62:-.48));
     }
     const port=surface(8,17),starboard=surface(10,17);
     const bow=surface(9,15),stern=surface(9,19);
@@ -928,14 +952,14 @@ export function buildScene(T,models){
     let fallen=0,broken=0,windowsBroken=0,snapped=0,collapsed=0;
     let streetTotal=0,streetDamaged=0,debrisCount=0;
     for(const zone of zones)zone.bend=0;
-    for(const {pole,damage,j,side,limit} of cars){
+    for(const {pole,damage,j,side,limit,wreck=0} of cars){
       const direction=damage.get(v.area)?.direction??v.dir;
       const strain=clamp((v.roofLoad-limit)/22,0,1);
       const zone=zones[zoneAt(side,j)];
       zone.bend=Math.max(zone.bend,strain*strain);
       const bend=strain*strain*(.58+.13*Math.sin(j+side))+stress*.023*Math.sin(t*4+j);
       pole.rotation.set(bend*Math.sin(direction),0,-bend*Math.cos(direction));
-      pole.visible=!pilot||Math.abs(pole.position.z-JUNCTION_Z)>5.1;
+      pole.visible=(!pilot||Math.abs(pole.position.z-JUNCTION_Z)>5.1)&&wreck<.88;
     }
     const hits=[];
     let used=0;
@@ -1230,10 +1254,11 @@ export function buildScene(T,models){
       return {kind,distance,pan:p.x/Math.max(1,distance)};
     });
     renderer.shadowMap.enabled=shadow;
-    m.cityGeometry={fineCars,sidewalk:land?detailSet?.sidewalk||0:0,planters:land?detailSet?.planters||0:0,
+    m.cityGeometry={fineCars,vehiclesDamaged,vehiclesLost,sidewalk:land?detailSet?.sidewalk||0:0,planters:land?detailSet?.planters||0:0,
       balconies:land&&balconies?.visible?detailSet.balconies:0};
     return {trees:land?fallen:0,roofs:land?broken:0,windows:land?windowsBroken:0,snapped:land?snapped:0,
       collapsed:land?collapsed:0,citywide,
-      street:{total:land?streetTotal:0,damaged:land?streetDamaged:0,collapsed:land?collapsed:0,debris:land?debrisCount:0}};
+      street:{total:land?streetTotal:0,damaged:land?streetDamaged:0,collapsed:land?collapsed:0,debris:land?debrisCount:0},
+      vehicles:{damaged:land?vehiclesDamaged:0,lost:land?vehiclesLost:0,total:land?cars.length:0}};
   };
 }

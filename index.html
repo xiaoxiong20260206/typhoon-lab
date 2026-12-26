@@ -6,23 +6,23 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/base.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/layout.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/compact.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/forge.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/theater.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/immersive.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/library.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/polish.css?v=0889efec8e3d">
-  <link rel="stylesheet" href="styles/japan-demo.css?v=0889efec8e3d">
-  <link rel="preload" as="fetch" crossorigin fetchpriority="high" href="assets/land.json?v=0889efec8e3d">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=0889efec8e3d">
-  <script type="module" src="js/app.js?v=0889efec8e3d"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/base.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/layout.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/compact.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/forge.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/theater.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/immersive.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/library.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/polish.css?v=06f8dcbeaa3c">
+  <link rel="stylesheet" href="styles/japan-demo.css?v=06f8dcbeaa3c">
+  <link rel="preload" as="fetch" crossorigin fetchpriority="high" href="assets/land.json?v=06f8dcbeaa3c">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=06f8dcbeaa3c">
+  <script type="module" src="js/app.js?v=06f8dcbeaa3c"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=0889efec8e3d" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=06f8dcbeaa3c" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
     <nav><span id="buildTag" class="build-tag">v7.18.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
@@ -126,7 +126,7 @@
             <small>场景与灾损为模拟，非实景</small>
           </div>
         </section>
-        <small id="fictionBadge" hidden>虚构演示 · 峰值设定 ∞</small>
+        <small id="fictionBadge" hidden>单场无限级 ∞ · 虚构模拟，非实况</small>
         <section id="cityImpact" aria-label="虚构城区灾损" hidden>
           <span id="cityImpactPlace">合成城区 · 虚构模拟，非实况</span>
           <strong id="cityImpactTitle"></strong>
@@ -202,7 +202,7 @@
     <div class="japan-demo-layout">
       <canvas id="japanDemoMap" width="640" height="470" role="img" aria-label="台风从南向北横扫日本，陆地由灰绿变为深红，表示虚构灾损累积"></canvas>
       <section aria-label="地区灾损概况">
-        <p class="japan-demo-peak">风暴峰值 <strong>∞</strong></p>
+        <p class="japan-demo-peak">单场无限级台风 <strong>∞</strong></p>
         <p id="japanDemoPhase"></p>
         <ul id="japanDemoSites"></ul>
         <button id="japanDemoTokyo" type="button">进入东京湾 3D 近景 ↗</button>
@@ -213,7 +213,7 @@
       <input id="japanDemoHour" type="range" min="0" max="48" step=".1" value="0" aria-label="日本极限风暴回放时刻">
       <output id="japanDemoTime" for="japanDemoHour">+0.0 h</output>
     </div>
-    <p id="japanDemoNotice" role="status">深红表示演示设定中的毁灭；地区读数不代表现实损失。∞ 是剧情设定，3D 使用有限的渲染读数。</p>
+    <p id="japanDemoNotice" role="status">虚构模拟，非实况。单场无限级风暴登陆后才启动灾损；深红表示虚构毁灭，不代表现实损失。3D 风雨读数仅为有限视听代理。</p>
   </dialog>
   <dialog id="stormLibraryDialog" class="storm-library" aria-labelledby="libraryTitle">
     <header class="library-heading">

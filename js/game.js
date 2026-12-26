@@ -1,12 +1,12 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=0889efec8e3d';
-import {buildScene} from './impact.js?v=0889efec8e3d';
-import {PLACES} from './geo.js?v=0889efec8e3d';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=0889efec8e3d';
-import {CommentaryPlayback,commentaryCue} from './commentary.js?v=0889efec8e3d';
-import {audioPreference} from './sound.js?v=0889efec8e3d';
-import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=0889efec8e3d';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=06f8dcbeaa3c';
+import {buildScene} from './impact.js?v=06f8dcbeaa3c';
+import {PLACES} from './geo.js?v=06f8dcbeaa3c';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=06f8dcbeaa3c';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=06f8dcbeaa3c';
+import {audioPreference} from './sound.js?v=06f8dcbeaa3c';
+import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=06f8dcbeaa3c';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=0889efec8e3d';
+import {distance,radiusAt,windRings} from './rules.js?v=06f8dcbeaa3c';
 
 // Experimental station blend: weight by wind energy, cap reinforcement at 25%.
 export function combineWind(hits,previous=0){
@@ -629,8 +629,8 @@ export class StormGame{
    const ramping=!!(this.citywide&&this.extremeCity&&window&&this.hour>window.start);
    const progress=fictionalProgress(this.hour,finite,this.citywide&&this.extremeCity,window);
    v.citywide=this.citywide;
-   v.cityDamage=progress;
-   v.collapse=Math.max(this.site.collapseAt?.(this.hour)??0,progress);
+   v.cityDamage=Math.max(this.site.collapseAt?.(this.hour)??0,progress);
+   v.collapse=v.cityDamage;
    v.gridStress=a.gridStress+f*(b.gridStress-a.gridStress);
    v.cross=a.hits[1];
    v.overlap=a.overlap.load+f*(b.overlap.load-a.overlap.load);
@@ -705,7 +705,7 @@ export class StormGame{
    }
    this.swell=v.swell;
    this.narrate();
-   writeLabel('localWind',(this.site.fiction||this.site.cityDemo?'渲染值 · ':'')+v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
+   writeLabel('localWind',(this.site.fiction?'有限视听代理 · ':this.site.cityDemo?'渲染值 · ':'')+v.wind.toFixed(1)+' m/s · '+v.rain.toFixed(1)+' mm/h');
    writeLabel('damage',this.coord+(this.city?' · 倒树 '+this.damage.trees+' · 屋损 '+this.damage.roofs+
      (this.site.fiction||this.citywide?' · 坍塌 '+this.damage.collapsed:''):this.follow?'':' · 外海'));
    writeLabel('localTime','+'+this.hour.toFixed(1)+'h');

@@ -1,4 +1,5 @@
-import {clamp} from './rules.js?v=0889efec8e3d';
+import {clamp} from './rules.js?v=06f8dcbeaa3c';
+import {makeLandTest} from './geo.js?v=06f8dcbeaa3c';
 
 export const DEMO_END=48;
 export const DEMO_ROUTE=[
@@ -14,13 +15,9 @@ const japanLandIds=new Set([
   108,109,110,111,345,704,705,706,707,708,709,710,711,712,713,714,715,716,717,718,719,
   720,721,722,723,724,725,726,727,728,729,730,1186,1377,1382
 ]);
-const duration=8,arrivalHour=8,originLon=127,originLat=26;
+const duration=8,originLon=127,originLat=26;
 const arrivalEast=.32,arrivalNorth=1.19;
-const arrival=(lon,lat)=>arrivalHour+(lat-originLat)*arrivalNorth+(lon-originLon)*arrivalEast;
-export function japanDamage(hour,lon,lat){
-  const progress=clamp((hour-arrival(lon,lat))/duration,0,1);
-  return progress*progress*(3-2*progress);
-}
+const arrivalOffset=(lon,lat)=>(lat-originLat)*arrivalNorth+(lon-originLon)*arrivalEast;
 
 export function japanStorm(hour){
   const time=clamp(hour,0,DEMO_END);
@@ -28,13 +25,54 @@ export function japanStorm(hour){
   const [start,west,south]=DEMO_ROUTE[next-1], [end,east,north]=DEMO_ROUTE[next];
   const fraction=(time-start)/(end-start);
   return {
-    sourceId:'demo:japan',name:{cn:'杰拉华 · 极限风暴 ∞'},status:time>=DEMO_END?'dissipated':'tropical',size:3.2,
+    sourceId:'demo:japan',name:{cn:'杰拉华 · 极限风暴'},status:time>=DEMO_END?'dissipated':'tropical',size:3.2,
     lon:west+(east-west)*fraction,lat:south+(north-south)*fraction,
-    wind:120*clamp((DEMO_END-time)/6,0,1),heading:Math.atan2(east-west,north-south)
+    intensity:'infinite',wind:time<DEMO_END?Infinity:0,heading:Math.atan2(east-west,north-south)
   };
 }
 
-function mapRenderer(canvas,polygons){
+export function japanRenderStorm(hour){
+  const {intensity,wind,...track}=japanStorm(hour);
+  return {...track,wind:120*clamp((DEMO_END-hour)/6,0,1)};
+}
+
+function findLandfall(stormAt,isJapanLand){
+  const onLand=hour=>{
+    const storm=stormAt(hour);
+    return isJapanLand(storm.lon,storm.lat);
+  };
+  if(onLand(0))return null;
+  for(let step=1;step<=DEMO_END*20;step++){
+    let after=step/20;
+    if(!onLand(after))continue;
+    let before=(step-1)/20;
+    for(let refinement=0;refinement<16;refinement++){
+      const middle=(before+after)/2;
+      if(onLand(middle))after=middle;else before=middle;
+    }
+    const {sourceId,intensity,wind,lon,lat}=stormAt(after);
+    if(intensity==='infinite'&&wind===Infinity)return {sourceId,hour:after,lon,lat};
+    return null;
+  }
+  return null;
+}
+
+export function makeJapanDemo(polygons,stormAt=japanStorm){
+  const land=polygons.filter((_,index)=>japanLandIds.has(index));
+  const landfall=findLandfall(stormAt,makeLandTest(land));
+  let firstOffset=Math.min(...JAPAN_SITES.map(([,lon,lat])=>arrivalOffset(lon,lat)));
+  for(const rings of land)for(const ring of rings)for(const point of ring)
+    firstOffset=Math.min(firstOffset,arrivalOffset(...point));
+  const arrivalHour=landfall?landfall.hour-firstOffset:Infinity;
+  const damageAt=(hour,lon,lat)=>{
+    if(!landfall||hour<=landfall.hour)return 0;
+    const progress=clamp((hour-arrivalHour-arrivalOffset(lon,lat))/duration,0,1);
+    return progress*progress*(3-2*progress);
+  };
+  return {landfall,arrivalHour,damageAt};
+}
+
+function mapRenderer(canvas,polygons,{landfall,arrivalHour,damageAt}){
   const ctx=canvas.getContext('2d'),{width,height}=canvas;
   const left=32,top=28,west=119,north=49,scaleLon=16.2,scaleLat=14.4;
   const project=(lon,lat)=>[left+(lon-west)*scaleLon,top+(north-lat)*scaleLat];
@@ -74,14 +112,17 @@ function mapRenderer(canvas,polygons){
     }
     ctx.fillStyle='#20343c';ctx.fill(paths.all,'evenodd');
     ctx.strokeStyle='#57716d';ctx.stroke(paths.all);
-    const scar=ctx.createLinearGradient(...gradientPoint(hour-duration),...gradientPoint(hour));
-    scar.addColorStop(0,'#732638');scar.addColorStop(.45,'#b34b43');scar.addColorStop(.8,'#ad704a');
-    scar.addColorStop(1,'#37534e');
+    let scar='#37534e';
+    if(landfall&&hour>landfall.hour){
+      scar=ctx.createLinearGradient(...gradientPoint(hour-duration),...gradientPoint(hour));
+      scar.addColorStop(0,'#732638');scar.addColorStop(.45,'#b34b43');scar.addColorStop(.8,'#ad704a');
+      scar.addColorStop(1,'#37534e');
+    }
     ctx.fillStyle=scar;ctx.fill(paths.japan,'evenodd');
     ctx.save();
     ctx.clip(paths.japan,'evenodd');
     for(const [plotX,plotY,size] of texture){
-      const damage=japanDamage(hour,west+(plotX-left)/scaleLon,north-(plotY-top)/scaleLat);
+      const damage=damageAt(hour,west+(plotX-left)/scaleLon,north-(plotY-top)/scaleLat);
       ctx.fillStyle=damage>.6?'#200f19a0':'#cad5b734';
       ctx.fillRect(plotX,plotY,size*(1+damage*3),size);
     }
@@ -95,6 +136,10 @@ function mapRenderer(canvas,polygons){
       ctx.lineTo(...project(lon,lat));
     }
     ctx.lineTo(cx,cy);ctx.setLineDash([5,5]);ctx.strokeStyle='#ffd39e';ctx.stroke();ctx.setLineDash([]);
+    if(landfall&&hour>=landfall.hour){
+      dot(...project(landfall.lon,landfall.lat),7);
+      ctx.fillStyle='#ffae70';ctx.fill();
+    }
     const opacity=clamp((44-hour)/5,0,1);
     if(opacity>0){
       ctx.save();
@@ -117,7 +162,7 @@ function mapRenderer(canvas,polygons){
 
     ctx.font='bold 14px sans-serif';ctx.textBaseline='middle';ctx.lineWidth=3;
     for(const [name,lon,lat] of JAPAN_SITES){
-      const [plotX,plotY]=project(lon,lat),damage=japanDamage(hour,lon,lat);
+      const [plotX,plotY]=project(lon,lat),damage=damageAt(hour,lon,lat);
       dot(plotX,plotY,4.5);ctx.fillStyle=damage>=1?'#ff927e':damage>0?'#ffd394':'#b1e4de';ctx.fill();
       ctx.textAlign=lon>150?'right':'left';const textX=plotX+(lon>150?-9:9);
       ctx.strokeStyle='#101c25';ctx.strokeText(name,textX,plotY);
@@ -127,6 +172,7 @@ function mapRenderer(canvas,polygons){
 }
 
 export function bindJapanDemo(polygons,{onOpen,onTokyo}){
+  const scenario=makeJapanDemo(polygons);
   const element=id=>document.getElementById(id);
   const dialog=element('japanDemo'),slider=element('japanDemoHour'),play=element('japanDemoPlay');
   const note=element('japanDemoPhase'),clock=element('japanDemoTime'),tokyo=element('japanDemoTokyo');
@@ -143,11 +189,13 @@ export function bindJapanDemo(polygons,{onOpen,onTokyo}){
     slider.value=hour;
     clock.value='+'+hour.toFixed(1)+' h';
     play.textContent=frame?'暂停':hour>=DEMO_END?'重播':'播放';
-    const phase=hour<8?'海上逼近':hour<16?'南西诸岛受袭':hour<25?'横扫九州与本州':
-      hour<35?'风暴北上 · 灾损持续扩展':hour<43?'北海道受袭 · 风暴离岸':'风暴远离 · 灾损保留';
+    const {landfall}=scenario;
+    const phase=!landfall?'无登陆事件 · 灾损未启动':hour<landfall.hour?'海上逼近 · 尚未登陆':
+      `冲绳登陆 +${landfall.hour.toFixed(2)} h · `+(hour>=DEMO_END?'全域终局':hour<18?'南西诸岛受袭':
+        hour<35?'灾损向北扩展':'风暴远离 · 灾损持续累积');
     if(note.textContent!==phase)note.textContent=phase;
     rows.forEach(({row,value},index)=>{
-      const [,lon,lat]=JAPAN_SITES[index],damage=japanDamage(hour,lon,lat);
+      const [,lon,lat]=JAPAN_SITES[index],damage=scenario.damageAt(hour,lon,lat);
       const level=damage>=1?'destroyed':damage>0?'damaging':'clear';
       if(row.dataset.level!==level)row.dataset.level=level;
       const label=damage>=1?'毁灭':damage>0?'受损 '+Math.round(damage*100)+'%':'未受损';
@@ -164,7 +212,7 @@ export function bindJapanDemo(polygons,{onOpen,onTokyo}){
   const open=(time=0)=>{
     onOpen();
     pause();hour=clamp(time,0,DEMO_END);
-    draw??=mapRenderer(element('japanDemoMap'),polygons);
+    draw??=mapRenderer(element('japanDemoMap'),polygons,scenario);
     if(!dialog.open)dialog.showModal();
     render();
   };
@@ -182,7 +230,7 @@ export function bindJapanDemo(polygons,{onOpen,onTokyo}){
   tokyo.onclick=async()=>{
     pause();render();tokyo.disabled=true;
     try{
-      if(await onTokyo(hour,()=>dialog.close()))return;
+      if(await onTokyo(hour,()=>dialog.close(),scenario))return;
       if(dialog.open)element('japanDemoNotice').textContent='当前设备无法开启 3D 近景，仍可观看全域演示。';
     }finally{tokyo.disabled=false;}
   };
