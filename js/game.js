@@ -1,14 +1,14 @@
-import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=486b3802cd79';
-import {buildScene} from './impact.js?v=486b3802cd79';
-import {PLACES} from './geo.js?v=486b3802cd79';
-import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=486b3802cd79';
-import {CommentaryPlayback,commentaryCue} from './commentary.js?v=486b3802cd79';
-import {audioPreference} from './sound.js?v=486b3802cd79';
-import {sourceNote} from './provenance.js?v=486b3802cd79';
-import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=486b3802cd79';
+import {weatherAt,clamp,displayName,eyeRadius,asymmetry,describe,beaufort} from './rules.js?v=f24a7a07e70b';
+import {buildScene} from './impact.js?v=f24a7a07e70b';
+import {PLACES} from './geo.js?v=f24a7a07e70b';
+import {PILOT_REGION,junctionRunoff,junctionStage} from './junction.js?v=f24a7a07e70b';
+import {CommentaryPlayback,commentaryCue} from './commentary.js?v=f24a7a07e70b';
+import {audioPreference} from './sound.js?v=f24a7a07e70b';
+import {sourceNote} from './provenance.js?v=f24a7a07e70b';
+import {cityProgress,compoundExposure,fictionalProgress,cityScenario,cityMilestones,cityStage,CITY_SECTORS,CITY_DEMO_STOPS} from './collapse.js?v=f24a7a07e70b';
 const $=id=>document.getElementById(id);
-import {distance,radiusAt,windRings} from './rules.js?v=486b3802cd79';
-import {combineWind,overlap,structuralGust,impactIndex} from './model-effects.js?v=486b3802cd79';
+import {distance,radiusAt,windRings} from './rules.js?v=f24a7a07e70b';
+import {combineWind,overlap,structuralGust,impactIndex} from './model-effects.js?v=f24a7a07e70b';
 export {combineWind,overlap,structuralGust,impactIndex};
 
 function district(lon,lat){

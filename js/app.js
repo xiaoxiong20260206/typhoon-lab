@@ -1,18 +1,18 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=486b3802cd79';
-import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=486b3802cd79';
-import {makeLandTest} from './geo.js?v=486b3802cd79';
-import {experimentNames,localizeNames} from './names.js?v=486b3802cd79';
-import {PacificMap} from './map.js?v=486b3802cd79';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=486b3802cd79';
-import {bindForge} from './forge.js?v=486b3802cd79';
-import {bindStormLibrary} from './library.js?v=486b3802cd79';
-import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=486b3802cd79';
-import {initShell} from './shell.js?v=486b3802cd79';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=486b3802cd79';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=486b3802cd79';
-import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=486b3802cd79';
-import {makeCityDemo} from './collapse.js?v=486b3802cd79';
-import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=486b3802cd79';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=f24a7a07e70b';
+import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=f24a7a07e70b';
+import {makeLandTest} from './geo.js?v=f24a7a07e70b';
+import {experimentNames,localizeNames} from './names.js?v=f24a7a07e70b';
+import {PacificMap} from './map.js?v=f24a7a07e70b';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=f24a7a07e70b';
+import {bindForge} from './forge.js?v=f24a7a07e70b';
+import {bindStormLibrary} from './library.js?v=f24a7a07e70b';
+import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=f24a7a07e70b';
+import {initShell} from './shell.js?v=f24a7a07e70b';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=f24a7a07e70b';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=f24a7a07e70b';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=f24a7a07e70b';
+import {makeCityDemo} from './collapse.js?v=f24a7a07e70b';
+import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=f24a7a07e70b';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -143,7 +143,7 @@ async function init(){
 let theaterAssets,theaterInit;
 function loadTheaterAssets(){
   return theaterAssets??=Promise.all([
-    import('./theater.js?v=486b3802cd79'),
+    import('./theater.js?v=f24a7a07e70b'),
     get('assets/models.json').catch(()=>({})),
     new Promise((resolve,reject)=>{
       if(window.THREE){resolve();return;}
@@ -520,7 +520,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=486b3802cd79');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=f24a7a07e70b');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){

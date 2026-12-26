@@ -5,16 +5,26 @@ body:not(.immersive) .experiment-compare{display:none}
 .experiment-compare table{width:100%;border-collapse:collapse;font-size:.78rem;font-variant-numeric:tabular-nums}
 .experiment-compare :is(td,th){text-align:left;padding:6px;border-bottom:1px solid #496261}
 .experiment-compare button{padding:8px 12px;min-height:44px}
-body.immersive #siteQuick{position:absolute;z-index:6;right:14px;top:148px;width:max-content;max-width:calc(100% - 28px);color:#f3e5c5}
-#siteQuick summary{list-style:none;cursor:pointer;justify-self:end;padding:0 12px;line-height:44px;background:#142b31;border:1px solid #738885;border-radius:7px}
+#siteQuick{flex:none;color:#e4eded}
+#siteQuick summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;white-space:nowrap;padding:7px 12px;min-height:40px;border:1px solid transparent;border-radius:7px;font-size:.86rem}
+#siteQuick summary:hover,#siteQuick[open] summary{background:#19343e;border-color:#3e5962;color:#f3e5c5}
 #siteQuick summary::-webkit-details-marker{display:none}
-#siteQuick summary::after{content:"  +";color:#e8bf80}
-#siteQuick[open] summary::after{content:"  −"}
-.site-quick-links{display:grid;padding:6px 12px;margin-top:6px;background:#10252bf8;border:1px solid #738885;border-radius:7px;max-height:calc(100dvh - 211px);overflow:auto;overscroll-behavior:contain}
+#siteQuick summary::after{content:"+";color:#e8bf80}
+#siteQuick[open] summary::after{content:"−"}
+.site-quick-links{position:absolute;top:calc(100% + 8px);right:-1px;display:grid;gap:2px;width:min(236px,calc(100vw - 32px));padding:6px;background:#10252b;border:1px solid #3b555e;border-radius:11px;max-height:max(56px,calc(100dvh - 285px));overflow:auto;overscroll-behavior:contain}
 #siteQuick:not([open]) .site-quick-links{display:none}
-body.immersive #siteQuick :is(#chooseSite,#mapOverlap){position:static;justify-content:flex-start;padding:0;min-height:44px;color:inherit;background:none;border:0;box-shadow:none}
-#fictionalScenarios h3{margin:6px 0 0;padding-top:8px;border-top:1px solid #496261;color:#efb8ce;font-size:.72rem}
-#fictionalScenarios button{display:block;text-align:left;min-height:44px;margin:0;width:100%;font-size:.8rem}
+body.immersive #siteQuick :is(#chooseSite,#mapOverlap){position:static;justify-content:flex-start;padding:0 10px;min-height:44px;color:inherit;background:none;border:1px solid transparent;box-shadow:none;font-size:.84rem}
+body.immersive #siteQuick :is(#chooseSite,#mapOverlap):hover{background:#19343e;border-color:#3e5962}
+#fictionalScenarios h3{margin:4px 0 0;padding:8px 10px 2px;border-top:1px solid #496261;color:#efb8ce;font-size:.72rem}
+body.immersive #fictionalScenarios button{display:block;text-align:left;min-height:44px;margin:0;width:100%;padding-inline:10px;font-size:.84rem}
 body.game-active #siteQuick,body.cinema #siteQuick{display:none!important}
 #siteQuick :focus-visible,.experiment-compare :focus-visible{outline:2px solid #f1d296;outline-offset:2px}
 body.immersive #summaryCategory{overflow-wrap:anywhere}
+@media(max-width:600px){
+  body.immersive:not(.cinema) .scene-actions{row-gap:4px}
+  body.immersive:not(.cinema) .scene-actions>:is(#forgeButton,#stormLibraryButton,#gameButton){flex:1 0 30%;white-space:nowrap}
+  body.immersive:not(.cinema) .scene-actions>:is(.camera-control,#siteQuick){flex:1 0 46%}
+  body.immersive:not(.cinema) .scene-actions .camera-control{padding:0}
+  body.immersive:not(.cinema) .scene-actions .camera-control select{width:100%;max-width:none;text-align:center}
+  #siteQuick summary{min-height:44px;border-color:#3e5962}
+}

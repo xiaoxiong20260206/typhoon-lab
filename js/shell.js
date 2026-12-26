@@ -1,5 +1,5 @@
-import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=486b3802cd79';
-import {sourceLabel,sourceNote} from './provenance.js?v=486b3802cd79';
+import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=f24a7a07e70b';
+import {sourceLabel,sourceNote} from './provenance.js?v=f24a7a07e70b';
 
 // Reuse the original controls: one ID, one handler and one simulation frame.
 export function initShell({select}){

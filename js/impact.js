@@ -1,11 +1,11 @@
-import {clamp} from './rules.js?v=486b3802cd79';
-import {model} from './world.js?v=486b3802cd79';
-import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=486b3802cd79';
-import {cityDetail} from './city-detail.js?v=486b3802cd79';
-import {createCityCollapse} from './city-collapse.js?v=486b3802cd79';
-import {streetFailure} from './collapse.js?v=486b3802cd79';
-import {batchBuildingDetails} from './street-batches.js?v=486b3802cd79';
-import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=486b3802cd79';
+import {clamp} from './rules.js?v=f24a7a07e70b';
+import {model} from './world.js?v=f24a7a07e70b';
+import {barkMaterial,parkedVehicles,shopfronts,streetEnvironment,streetSurface} from './streets.js?v=f24a7a07e70b';
+import {cityDetail} from './city-detail.js?v=f24a7a07e70b';
+import {createCityCollapse} from './city-collapse.js?v=f24a7a07e70b';
+import {streetFailure} from './collapse.js?v=f24a7a07e70b';
+import {batchBuildingDetails} from './street-batches.js?v=f24a7a07e70b';
+import {PILOT_REGION,JUNCTION_Z,ROAD_LEVEL,gradeGLSL,junctionStreet,roadGrade} from './junction.js?v=f24a7a07e70b';
 // Match the displaced sea vertex in world coordinates (+Z points south).
 export function waveHeight(x,z,t,s,dir,cross=0,heading=0){
   const ax=Math.cos(dir),ay=-Math.sin(dir);

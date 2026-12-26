@@ -1,8 +1,8 @@
-import {clamp,describe} from './rules.js?v=486b3802cd79';
-import {DEFAULT_NAMES} from './names.js?v=486b3802cd79';
-import {cleanCustomName} from './naming.js?v=486b3802cd79';
-import {replayOfficial} from './model-official.js?v=486b3802cd79';
-import {SOURCE_TYPES} from './provenance.js?v=486b3802cd79';
+import {clamp,describe} from './rules.js?v=f24a7a07e70b';
+import {DEFAULT_NAMES} from './names.js?v=f24a7a07e70b';
+import {cleanCustomName} from './naming.js?v=f24a7a07e70b';
+import {replayOfficial} from './model-official.js?v=f24a7a07e70b';
+import {SOURCE_TYPES} from './provenance.js?v=f24a7a07e70b';
 
 export const DEFAULT_ENV=Object.freeze({sst:29.5,shear:9,cold:65,size:1.2});
 export const SCENARIOS=Object.freeze({
