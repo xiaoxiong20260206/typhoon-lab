@@ -29,3 +29,10 @@ body.immersive #summaryCategory{overflow-wrap:anywhere}
   body.immersive:not(.cinema) .scene-actions .camera-control select{width:100%;max-width:none;text-align:center}
   #siteQuick summary{min-height:44px;border-color:#3e5962}
 }
+@media(max-width:760px) and (pointer:coarse){
+  body.immersive .timeline-panel{row-gap:2px;padding-block:5px max(5px,env(safe-area-inset-bottom))}
+  body.immersive .timeline-track{height:32px}
+  body.immersive #timeline{display:block;height:32px;touch-action:pan-x}
+  body.immersive #timeline::-webkit-slider-thumb{width:20px;height:20px;margin-top:-8px}
+  body.immersive #timeline::-moz-range-thumb{width:14px;height:14px}
+}

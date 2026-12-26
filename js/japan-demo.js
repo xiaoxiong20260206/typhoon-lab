@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=b6f27a4de584';
-import {makeLandTest} from './geo.js?v=b6f27a4de584';
+import {clamp} from './rules.js?v=3191bf3ca046';
+import {makeLandTest} from './geo.js?v=3191bf3ca046';
 
 export const DEMO_END=48;
 export const DEMO_ROUTE=[
@@ -57,8 +57,9 @@ function findLandfall(stormAt,isJapanLand){
   return null;
 }
 
-export function makeJapanDemo(polygons,stormAt=japanStorm){
-  const land=polygons.filter((_,index)=>japanLandIds.has(index));
+export function makeJapanDemo(polygons,stormAt=japanStorm,sourceIds){
+  const isJapan=index=>japanLandIds.has(sourceIds?.[index]??index);
+  const land=polygons.filter((_,index)=>isJapan(index));
   const landfall=findLandfall(stormAt,makeLandTest(land));
   let firstOffset=Math.min(...JAPAN_SITES.map(([,lon,lat])=>arrivalOffset(lon,lat)));
   for(const rings of land)for(const ring of rings)for(const point of ring)
@@ -69,10 +70,10 @@ export function makeJapanDemo(polygons,stormAt=japanStorm){
     const progress=clamp((hour-arrivalHour-arrivalOffset(lon,lat))/duration,0,1);
     return progress*progress*(3-2*progress);
   };
-  return {landfall,arrivalHour,damageAt};
+  return {landfall,arrivalHour,damageAt,isJapan};
 }
 
-function mapRenderer(canvas,polygons,{landfall,arrivalHour,damageAt}){
+function mapRenderer(canvas,polygons,{landfall,arrivalHour,damageAt,isJapan}){
   const ctx=canvas.getContext('2d'),{width,height}=canvas;
   const left=32,top=28,west=119,north=49,scaleLon=16.2,scaleLat=14.4;
   const project=(lon,lat)=>[left+(lon-west)*scaleLon,top+(north-lat)*scaleLat];
@@ -87,7 +88,7 @@ function mapRenderer(canvas,polygons,{landfall,arrivalHour,damageAt}){
   polygons.forEach((rings,index)=>{
     if(!rings[0].some(([lon,lat])=>lon>113&&lon<160&&lat>15&&lat<53))return;
     append(paths.all,rings);
-    if(japanLandIds.has(index))append(paths.japan,rings);
+    if(isJapan(index))append(paths.japan,rings);
   });
   const dot=(plotX,plotY,radius)=>{ctx.beginPath();ctx.arc(plotX,plotY,radius,0,Math.PI*2);};
   const sea=ctx.createLinearGradient(0,0,width,height);
@@ -171,8 +172,8 @@ function mapRenderer(canvas,polygons,{landfall,arrivalHour,damageAt}){
   };
 }
 
-export function bindJapanDemo(polygons,{onOpen,onTokyo}){
-  const scenario=makeJapanDemo(polygons);
+export function bindJapanDemo(polygons,{onOpen,onTokyo,sourceIds}){
+  const scenario=makeJapanDemo(polygons,japanStorm,sourceIds);
   const element=id=>document.getElementById(id);
   const dialog=element('japanDemo'),slider=element('japanDemoHour'),play=element('japanDemoPlay');
   const note=element('japanDemoPhase'),clock=element('japanDemoTime'),tokyo=element('japanDemoTokyo');

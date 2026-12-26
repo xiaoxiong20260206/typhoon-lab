@@ -6,25 +6,25 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/base.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/layout.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/compact.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/forge.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/theater.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/immersive.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/library.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/polish.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/japan-demo.css?v=b6f27a4de584">
-  <link rel="stylesheet" href="styles/workflows.css?v=b6f27a4de584">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=b6f27a4de584">
-  <script type="module" src="js/app.js?v=b6f27a4de584"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/base.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/layout.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/compact.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/forge.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/theater.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/immersive.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/library.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/polish.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/japan-demo.css?v=3191bf3ca046">
+  <link rel="stylesheet" href="styles/workflows.css?v=3191bf3ca046">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=3191bf3ca046">
+  <script type="module" src="js/app.js?v=3191bf3ca046"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=b6f27a4de584" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=3191bf3ca046" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v7.20.3</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v7.21.0</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -81,7 +81,7 @@
     </aside>
 
     <section id="mapStage" class="map-stage" aria-label="西北太平洋模拟地图">
-      <canvas id="mapCanvas" aria-label="台风云系、风圈、降雨与路径地图" tabindex="0"></canvas>
+      <canvas id="mapCanvas" aria-label="二维风暴地图：拖动平移，双指或滚轮缩放，点击查看风雨" tabindex="0"></canvas>
       <canvas id="sceneCanvas" aria-label="三维风暴：拖动旋转、滚轮缩放，点击海面查看风雨" tabindex="0" hidden></canvas>
       <div id="placeLabels" aria-hidden="true"></div>
       <div id="sceneLabels" aria-label="三维场景中的系统" hidden></div>
@@ -310,7 +310,7 @@
       </div>
       <p id="forgeNameHint" class="forge-name-hint">已为你准备默认名称，可直接修改；自定义名称不占用官方 140 名命名表。</p>
       <p id="forgePreview" class="forge-preview" aria-live="polite"></p>
-      <p class="forge-note">海温与风切变只属于这一个自建台风；北部冷空气继续使用实验台的正常背景值。可选择「∞ 无限级风暴」进行虚构终局演示，画面使用有限代理值保证渲染稳定。自动命名从杰拉华开始并按表循环；未命名就消散不占用名字，达维等 140 名均保留。气压随强度估算，不与风速固定对应。</p>
+      <p class="forge-note">海温与风切变只属于这一个自建台风。暖海、低风切下，超强台风可进入虚构的「∞ 无限级风暴」；也可直接选它开始实验。∞ 风暴仍会减弱、消散或变性，画面与数值计算使用有限风速。自动命名从杰拉华开始并按表循环；未命名就消散不占用名字。气压随强度估算，不与风速固定对应。</p>
       <p id="forgeError" role="alert"></p>
       <div class="forge-actions"><button id="forgePick" type="button">在地图上选位置</button><button id="forgeSubmit" type="submit">创建这个系统 →</button></div>
     </form>

@@ -1,7 +1,7 @@
-import {BOUNDS,PLACES} from './geo.js?v=b6f27a4de584';
-import {clamp,describe,weatherAt} from './rules.js?v=b6f27a4de584';
-import {WeatherRenderer} from './weather.js?v=b6f27a4de584';
-import {roundRect} from './compat.js?v=b6f27a4de584';
+import {BOUNDS,PLACES} from './geo.js?v=3191bf3ca046';
+import {clamp,describe,weatherAt} from './rules.js?v=3191bf3ca046';
+import {WeatherRenderer} from './weather.js?v=3191bf3ca046';
+import {roundRect} from './compat.js?v=3191bf3ca046';
 
 export class PacificMap{
   constructor(canvas,polygons,isLand){
@@ -61,7 +61,7 @@ export class PacificMap{
     ctx.fillStyle='#3f8c55';ctx.fill(coast,'evenodd');ctx.strokeStyle='#c7edcf';ctx.lineWidth=1.05;ctx.stroke(coast);
     ctx.save();ctx.clip(coast,'evenodd');
     // Tonal land texture is illustrative, not an elevation dataset.
-    for(let i=0;i<1000;i++){
+    for(let i=0;i<(this.lightweight?360:1000);i++){
       const lon=BOUNDS.west-2+(Math.sin(i*127.1)*.5+.5)*(this.spanLon+4),lat=BOUNDS.south-2+(Math.sin(i*311.7)*.5+.5)*(this.spanLat+4);
       const [x,y]=this.project(lon,lat);ctx.fillStyle=i%3?'#7dbd7414':'#0b3a2418';
       ctx.beginPath();ctx.ellipse(x,y,8+i%20,3+i%10,-.6,0,Math.PI*2);ctx.fill();
@@ -129,18 +129,55 @@ export class PacificMap{
     }ctx.globalAlpha=1;
   }
   bind(){
-    let down=null,moved=false;
+    const pointers=new Map(),coord=e=>{
+      const box=this.canvas.getBoundingClientRect();return {x:e.clientX-box.left,y:e.clientY-box.top};
+    };
+    let gesture,moved=false,pending=0;
+    const pair=()=>{
+      const [a,b]=pointers.values();
+      return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}:a;
+    };
+    const resetGesture=()=>{
+      const p=pair();
+      gesture=p?{...p,zoom:this.zoom,pan:{...this.pan}}:null;
+    };
+    const flush=()=>{
+      if(pending){cancelAnimationFrame(pending);pending=0;this.transform();}
+    };
     this.canvas.addEventListener('wheel',e=>{e.preventDefault();this.setZoom(this.zoom*(e.deltaY>0?.91:1.1));},{passive:false});
-    this.canvas.addEventListener('pointerdown',e=>{down={x:e.offsetX,y:e.offsetY,pan:{...this.pan}};moved=false;this.canvas.setPointerCapture(e.pointerId);});
+    this.canvas.addEventListener('pointerdown',e=>{
+      if(e.button!==0||pointers.size>=2)return;
+      flush();
+      if(!pointers.size)moved=false;else moved=true;
+      pointers.set(e.pointerId,coord(e));resetGesture();this.canvas.setPointerCapture(e.pointerId);
+    });
     this.canvas.addEventListener('pointermove',e=>{
-      const [lon,lat]=this.unproject(e.offsetX,e.offsetY);
+      const point=coord(e),[lon,lat]=this.unproject(point.x,point.y);
       document.getElementById('cursorCoord').textContent=`${lon.toFixed(1)}°E / ${lat.toFixed(1)}°N`;
-      if(down&&!this.creating){const dx=e.offsetX-down.x,dy=e.offsetY-down.y;if(Math.hypot(dx,dy)>4)moved=true;this.pan={x:down.pan.x+dx,y:down.pan.y+dy};this.transform();}
+      if(!pointers.has(e.pointerId))return;
+      pointers.set(e.pointerId,point);
+      const p=pair();
+      if(Math.hypot(p.x-gesture.x,p.y-gesture.y)>4)moved=true;
+      if(!moved||this.creating||this.pickSite)return;
+      const zoom=p.span?clamp(gesture.zoom*p.span/gesture.span,1,3):gesture.zoom;
+      const ratio=zoom/gesture.zoom;
+      this.zoom=zoom;
+      this.pan={
+        x:p.x-this.width/2-(gesture.x-this.width/2-gesture.pan.x)*ratio,
+        y:p.y-this.height/2-(gesture.y-this.height/2-gesture.pan.y)*ratio
+      };
+      if(!pending)pending=requestAnimationFrame(()=>{pending=0;this.transform();});
     });
-    this.canvas.addEventListener('pointerup',e=>{
-      if(!moved){const [lon,lat]=this.unproject(e.offsetX,e.offsetY);this.click(lon,lat,e.offsetX,e.offsetY);}down=null;
-    });
-    this.canvas.addEventListener('pointercancel',()=>{down=null;});
+    const end=(e,tap)=>{
+      if(!pointers.has(e.pointerId))return;
+      flush();pointers.delete(e.pointerId);resetGesture();
+      if(tap&&!moved&&!pointers.size){
+        const {x,y}=coord(e),[lon,lat]=this.unproject(x,y);this.click(lon,lat,x,y);
+      }
+    };
+    this.canvas.addEventListener('pointerup',e=>end(e,true));
+    this.canvas.addEventListener('pointercancel',e=>end(e,false));
+    this.canvas.addEventListener('lostpointercapture',e=>end(e,false));
     this.canvas.addEventListener('keydown',e=>{if(e.key==='Enter'&&this.creating){e.preventDefault();this.onCreate?.(140+(this.frame.storms.length%8)*3,12+Math.floor(this.frame.storms.length/8)%12);}});
   }
   click(lon,lat,x,y){
@@ -150,7 +187,7 @@ export class PacificMap{
     if(hit){this.onSelect?.(hit.id);return;}
     if(lon<100||lon>175||lat<0||lat>55)return;
     const land=this.isLand(lon,lat),effects=this.frame.storms.map(s=>weatherAt(s,lon,lat));
-    const wind=Math.max(...effects.map(e=>e.wind)),rain=effects.reduce((n,e)=>n+e.rain,0);
+    const wind=Math.max(0,...effects.map(e=>e.wind)),rain=effects.reduce((n,e)=>n+e.rain,0);
     const probe=document.getElementById('mapProbe');probe.hidden=false;
     probe.textContent=`${land?'陆地':'海面'} · ${lat.toFixed(1)}°N / ${lon.toFixed(1)}°E`;
     const detail=document.createElement('small');detail.textContent=`风速 ${wind.toFixed(1)} m/s · 降雨 ${rain.toFixed(1)} mm/h（估算）`;probe.append(detail);

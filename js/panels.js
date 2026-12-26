@@ -1,6 +1,6 @@
-import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=b6f27a4de584';
-import {PLACES} from './geo.js?v=b6f27a4de584';
-import {sourceLabel} from './provenance.js?v=b6f27a4de584';
+import {beaufort,describe,summaryName,ringRadii,weatherAt,formatWind} from './rules.js?v=3191bf3ca046';
+import {PLACES} from './geo.js?v=3191bf3ca046';
+import {sourceLabel} from './provenance.js?v=3191bf3ca046';
 
 export const $=id=>document.getElementById(id);
 export const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -65,7 +65,7 @@ function updateImpact(s,storms){
     set('impactType',s.onLand?'登陆影响':'海上风雨');
     set('impactText',s.onLand?'中心已登陆，附近陆地有风雨影响；持续深入陆地将逐渐消散。':'海上风雨持续活动，暂未覆盖沿岸观测点。点击地图任意位置可查看当地风雨。');
   }
-  $('impactText').title=`${s.cause}${storms.length>1?' 多系统独立演化，未模拟相互作用。':''}`;
+  $('impactText').title=`${s.cause}${storms.length>1?' 局地风雨叠加不等于吞并；吞并事件可在纪事查看。':''}`;
 }
 export function renderNames(names,used){
   const table=$('nameTable');table.replaceChildren();

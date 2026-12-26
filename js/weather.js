@@ -1,5 +1,5 @@
-import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=b6f27a4de584';
-import {roundRect} from './compat.js?v=b6f27a4de584';
+import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=3191bf3ca046';
+import {roundRect} from './compat.js?v=3191bf3ca046';
 
 const TAU=Math.PI*2;
 function random(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
@@ -11,9 +11,10 @@ function puff(ctx,x,y,r,opacity){
   g.addColorStop(1,'rgba(150,180,180,0)');
   ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
 }
-function cloudSprite(bucket,extra){
-  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+function cloudSprite(bucket,extra,resolution){
+  const canvas=document.createElement('canvas');canvas.width=resolution;canvas.height=resolution;
   const ctx=canvas.getContext('2d'),rng=random(724+bucket),strength=bucket/6;
+  ctx.scale(resolution/512,resolution/512);
   ctx.translate(256,256);
   if(extra){
     for(let i=0;i<1000;i++){
@@ -60,14 +61,15 @@ function cloudSprite(bucket,extra){
   }
   return canvas;
 }
-function rainSprite(s){
-  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
-  const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(128,128),extent=950*s.size;
-  for(let y=0;y<128;y++)for(let x=0;x<128;x++){
-    const dx=(x/127-.5)*extent*2,dy=(.5-y/127)*extent*2;
-    const rain=weatherAt(s,s.lon+dx/(111.2*Math.cos(s.lat*Math.PI/180)),s.lat+dy/111.2).rain;
+function rainSprite(s,resolution){
+  const canvas=document.createElement('canvas');canvas.width=resolution;canvas.height=resolution;
+  const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(resolution,resolution),extent=950*s.size;
+  const last=resolution-1,lonKm=111.2*Math.cos(s.lat*Math.PI/180);
+  for(let y=0;y<resolution;y++)for(let x=0;x<resolution;x++){
+    const dx=(x/last-.5)*extent*2,dy=(.5-y/last)*extent*2;
+    const rain=weatherAt(s,s.lon+dx/lonKm,s.lat+dy/111.2).rain;
     if(rain<.3)continue;
-    const p=(y*128+x)*4;
+    const p=(y*resolution+x)*4;
     const c=rain>25?[226,123,91]:rain>12?[232,180,106]:rain>4?[164,195,126]:[103,173,155];
     pixels.data[p]=c[0];pixels.data[p+1]=c[1];pixels.data[p+2]=c[2];pixels.data[p+3]=Math.round(clamp(rain/6,0,.65)*255);
   }
@@ -82,7 +84,7 @@ export class WeatherRenderer{
     const bucket=clamp(Math.floor(s.wind/9),0,6),key=`${bucket}-${ex}`;
     const radius=850*s.size;
     if(layers.clouds){
-      if(!this.clouds.has(key))this.clouds.set(key,cloudSprite(bucket,ex));
+      if(!this.clouds.has(key))this.clouds.set(key,cloudSprite(bucket,ex,map.lightweight?320:512));
       ctx.save();ctx.translate(x,y);ctx.scale(map.cos/cos,1);
       ctx.rotate(ex?-.15:-time*(.008+s.wind*.0003));
       ctx.globalAlpha=(s.cloudOpacity??1)*(s.status==='dissipated'?.45:1)*(selected?1:.68);
@@ -91,7 +93,7 @@ export class WeatherRenderer{
     }
     if(layers.rain&&s.status!=='dissipated'){
       const rainKey=`${s.id}-${s.age}-${s.wind}-${s.size}`;
-      if(!this.rain.has(rainKey)){if(this.rain.size>12)this.rain.clear();this.rain.set(rainKey,rainSprite(s));}
+      if(!this.rain.has(rainKey)){if(this.rain.size>12)this.rain.clear();this.rain.set(rainKey,rainSprite(s,map.lightweight?80:128));}
       const w=950*s.size*pxKm*2*map.cos/cos,h=950*s.size*pxKm*2;
       ctx.drawImage(this.rain.get(rainKey),x-w/2,y-h/2,w,h);
     }
