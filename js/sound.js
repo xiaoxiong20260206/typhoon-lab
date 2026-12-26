@@ -1,4 +1,6 @@
-import {clamp} from './rules.js?v=8e5a5caa83d4';
+import {clamp} from './rules.js?v=b6f27a4de584';
+
+import {fetchWithin} from './compat.js?v=b6f27a4de584';
 
 export function audioPreference(name,value){
   try{
@@ -66,7 +68,7 @@ export class StormSound{
   load(name){
     if(this.buffers.has(name))return Promise.resolve(this.buffers.get(name));
     const url=new URL(`../assets/sound/${name}.mp3${stamp}`,import.meta.url);
-    return fetch(url,{signal:AbortSignal.timeout(18000)}).then(response=>{
+    return fetchWithin(url,18000,response=>{
       if(!response.ok)throw Error(`音效 ${name} 加载失败`);
       return response.arrayBuffer();
     }).then(bytes=>this.ctx.decodeAudioData(bytes)).then(buffer=>{
@@ -122,7 +124,7 @@ export class StormSound{
     this.voiceBuffers??=new Map();
     if(!this.voiceBuffers.has(name)){
       const url=new URL(`../assets/voice/${name}.mp3${stamp}`,import.meta.url);
-      this.voiceBuffers.set(name,fetch(url,{signal:AbortSignal.timeout(12000)}).then(response=>{
+      this.voiceBuffers.set(name,fetchWithin(url,12000,response=>{
         if(!response.ok)throw Error('Narration unavailable');
         return response.arrayBuffer();
       }).then(bytes=>this.ctx.decodeAudioData(bytes)).catch(error=>{

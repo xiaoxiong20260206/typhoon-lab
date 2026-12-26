@@ -1,4 +1,4 @@
-import {clamp} from './rules.js?v=8e5a5caa83d4';
+import {clamp} from './rules.js?v=b6f27a4de584';
 
 export const CITY_SECTORS=['港区','滨水商业区','东部住宅区','西部产业区','市中心','北部住宅区'];
 export const CITY_DEMO_POINT={name:'东京湾',lon:139.75,lat:35.62};

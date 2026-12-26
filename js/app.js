@@ -1,18 +1,19 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=8e5a5caa83d4';
-import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=8e5a5caa83d4';
-import {makeLandTest} from './geo.js?v=8e5a5caa83d4';
-import {experimentNames,localizeNames} from './names.js?v=8e5a5caa83d4';
-import {PacificMap} from './map.js?v=8e5a5caa83d4';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=8e5a5caa83d4';
-import {bindForge} from './forge.js?v=8e5a5caa83d4';
-import {bindStormLibrary} from './library.js?v=8e5a5caa83d4';
-import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=8e5a5caa83d4';
-import {initShell} from './shell.js?v=8e5a5caa83d4';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=8e5a5caa83d4';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=8e5a5caa83d4';
-import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=8e5a5caa83d4';
-import {makeCityDemo} from './collapse.js?v=8e5a5caa83d4';
-import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=8e5a5caa83d4';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=b6f27a4de584';
+import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=b6f27a4de584';
+import {makeLandTest} from './geo.js?v=b6f27a4de584';
+import {experimentNames,localizeNames} from './names.js?v=b6f27a4de584';
+import {PacificMap} from './map.js?v=b6f27a4de584';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=b6f27a4de584';
+import {bindForge} from './forge.js?v=b6f27a4de584';
+import {bindStormLibrary} from './library.js?v=b6f27a4de584';
+import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=b6f27a4de584';
+import {initShell} from './shell.js?v=b6f27a4de584';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession} from './history.js?v=b6f27a4de584';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=b6f27a4de584';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=b6f27a4de584';
+import {makeCityDemo} from './collapse.js?v=b6f27a4de584';
+import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=b6f27a4de584';
+import {fetchWithin,lastIndexMatching} from './compat.js?v=b6f27a4de584';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -32,7 +33,7 @@ function syncSoundControls(){
   }
 }
 const SOUND_TOTAL=SOUND_BEDS.length+SOUND_SPOTS.length;
-let baseline;
+let baseline,pendingRestore;
 function updateComparison(storm,hour){
   const seed=state.seeds.find(item=>item.sourceId===storm?.sourceId);
   const eligible=storm?.sourceType===SOURCE_TYPES.SYNTHETIC&&seed;
@@ -69,7 +70,9 @@ function applySeeds(){
   }
 }
 function sessionSnapshot(){
-  return {version:1,scenario:state.scenario,env:state.env,hour:Math.floor(state.hour),history:state.history,activeHistory:[...state.activeHistory],activeOfficial:[...state.activeOfficial],visibleStorms:state.visibleStorms===null?null:[...state.visibleStorms]};
+  const savedHour=pendingRestore&&pendingRestore.roster===state.activeOfficial&&!state.playing&&state.hour===pendingRestore.firstHour
+    ?pendingRestore.restoreHour:state.hour;
+  return {version:1,scenario:state.scenario,env:state.env,hour:Math.floor(savedHour),history:state.history,activeHistory:[...state.activeHistory],activeOfficial:[...state.activeOfficial],visibleStorms:state.visibleStorms===null?null:[...state.visibleStorms]};
 }
 function persist(quiet=false){
   const saved=saveSession(sessionSnapshot());
@@ -80,11 +83,13 @@ function persist(quiet=false){
 let persistTimer=0;
 function schedulePersist(){clearTimeout(persistTimer);persistTimer=setTimeout(()=>persist(true),250);}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tablet=/iPad/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
 const asset=path=>assetVersion?path+'?v='+encodeURIComponent(assetVersion):path;
-async function get(path){
-  const response=await fetch(asset(path));
+function get(path){
+  return fetchWithin(asset(path),60000,async response=>{
   if(!response.ok)throw Object.assign(Error(path+' 加载失败：'+response.status),{status:response.status});
   return response.json();
+  });
 }
 let catalogRequest;
 function loadCatalog(){
@@ -115,20 +120,21 @@ async function loadOfficial(id){
 }
 async function init(){
   shell=initShell({select:selectStorm});
-  const use3D=new URLSearchParams(location.search).get('view')!=='2d';
-  const landRequest=get('assets/land.json'),nameRequest=get('assets/names.json');
-  const assets3D=use3D?loadTheaterAssets():null;
-  assets3D?.catch(()=>{});
+  const view=new URLSearchParams(location.search).get('view');
+  const use3D=view==='3d'||(view!=='2d'&&!tablet);
+  const landPath=tablet?'assets/land-pacific.json':'assets/land.json';
+  const landRequest=get(landPath).catch(error=>{
+    if(!tablet||error.status!==404)throw error;
+    return get('assets/land.json');
+  }),nameRequest=get('assets/names.json');
   const [land,nameData]=await Promise.all([landRequest,nameRequest]);
   if(nameData.names.length!==140||!land.polygons.length)throw Error('本地数据不完整');
   names=experimentNames(localizeNames(nameData));isLand=makeLandTest(land.polygons);
-  const restored=await Promise.allSettled([...state.activeOfficial].map(id=>loadOfficial(id).then(storm=>{
-    if(!storm){state.activeOfficial.delete(id);state.visibleStorms?.delete('official:'+id);}
-  })));
-  if(restored.some(result=>result.status==='rejected'))toast('部分历史轨迹未能加载；已保留原选择，可重开页面或在历史库重新加入。');
   map=new PacificMap($('mapCanvas'),land.polygons,isLand);
+  map.lightweight=tablet;
   map.models={relief:asset('assets/relief.jpg')};
   map.onCreate=(lon,lat)=>{if(forge?.picking){setCreating(false);forge.locate(lon,lat);}else createAt(lon,lat);};map.onSelect=selectStorm;
+  const restoreHour=state.hour;
   applySeeds();
   rebuild();bind();
   map.resize();
@@ -138,18 +144,39 @@ async function init(){
   requestAnimationFrame(tick);
   // Read-only diagnostics for reproducible local verification, no simulation mutations exposed.
   Object.defineProperty(window,'typhoonLab',{value:{get state(){return structuredClone(state);},get frame(){return structuredClone(run.frames[Math.floor(state.hour)]);},get events(){return structuredClone(run.events);},get names(){return names.map(n=>({...n}));},get map(){return {width:map.width,height:map.height,zoom:map.zoom,layers:{...map.layers},visibleStorms:map.frame?.storms.length??0};},project3D(lon,lat){return theater?.screen(lon,lat);},get theater(){return theater?.diagnostics||{active:false};},get sound(){return sound.diagnostics;}}});
-  if(use3D)requestAnimationFrame(()=>setTimeout(()=>{void initTheater(assets3D);},0));
+  pendingRestore=state.activeOfficial.size?{roster:state.activeOfficial,restoreHour,firstHour:state.hour}:null;
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if(use3D&&!theaterInit)void initTheater();
+    if(pendingRestore&&pendingRestore.roster===state.activeOfficial)void restoreOfficial(pendingRestore);
+  },0));
+}
+async function restoreOfficial({roster,restoreHour,firstHour}){
+  const restored=await Promise.allSettled([...roster].map(async id=>({id,storm:await loadOfficial(id)})));
+  if(roster!==state.activeOfficial)return;
+  pendingRestore=null;
+  const selected=selectedSourceId();
+  for(const result of restored){
+    if(result.status==='fulfilled'&&!result.value.storm){
+      roster.delete(result.value.id);state.visibleStorms?.delete('official:'+result.value.id);
+    }
+  }
+  if(!state.playing&&state.hour===firstHour)state.hour=restoreHour;
+  applySeeds();restoreSelectedSource(selected);rebuild();
+  if(restored.some(result=>result.status==='rejected'))toast('部分历史轨迹未能加载；原选择已保留，可重新打开页面重试。');
 }
 let theaterAssets,theaterInit;
 function loadTheaterAssets(){
   return theaterAssets??=Promise.all([
-    import('./theater.js?v=8e5a5caa83d4'),
+    import('./theater.js?v=b6f27a4de584'),
     get('assets/models.json').catch(()=>({})),
+    tablet?get('assets/land.json').then(data=>data.polygons):Promise.resolve(map.polygons),
     new Promise((resolve,reject)=>{
       if(window.THREE){resolve();return;}
       const script=document.createElement('script');
       script.async=true;script.fetchPriority='low';
-      script.onload=resolve;script.onerror=()=>reject(Error('3D 引擎未加载'));
+      const timer=setTimeout(()=>{script.remove();reject(Error('3D 引擎加载超时'));},45000);
+      script.onload=()=>{clearTimeout(timer);resolve();};
+      script.onerror=()=>{clearTimeout(timer);reject(Error('3D 引擎未加载'));};
       script.src=asset('assets/vendor/three.min.js');
       document.head.append(script);
     })
@@ -160,9 +187,10 @@ function initTheater(assets3D=loadTheaterAssets()){
 }
 async function createTheater(assets3D){
   try{
-    const [{StormTheater},models]=await assets3D;
+    const [{StormTheater},models,polygons]=await assets3D;
     Object.assign(map.models,models);
-    theater=new StormTheater($('sceneCanvas'),map,map.polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
+    theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
+    if(tablet){$('quality').value='low';theater.setQuality('low');}
     theater.game.sound=sound;
     theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
     get('assets/city-detail.json').then(detail=>{map.models.city=detail;}).catch(()=>{});
@@ -520,7 +548,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=8e5a5caa83d4');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=b6f27a4de584');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){
@@ -637,7 +665,7 @@ function bind(){
   $('createButton').addEventListener('click',()=>{setCreating(!map.creating);if(map.creating){state.playing=false;if(theater?.active)theater.setMode('overview');updatePlayback();toast('点击暖海生成；键盘操作可聚焦地图并按 Enter 使用默认海洋落点。');}});
   $('undoButton').addEventListener('click',()=>{
     if(!state.history.some(entry=>state.activeHistory.has(entry.id)))return;
-    const index=state.history.findLastIndex(entry=>state.activeHistory.has(entry.id));
+    const index=lastIndexMatching(state.history,entry=>state.activeHistory.has(entry.id));
     if(index<0)return;
     const [entry]=state.history.splice(index,1);state.activeHistory.delete(entry.id);state.visibleStorms?.delete(entry.id);applySeeds();
     state.selected=Math.min(state.selected,state.seeds.length);rebuild();persist();toast('已撤销最后创建的系统，并同步更新本浏览器历史。');
@@ -679,6 +707,6 @@ function tick(now){
 }
 init().catch(error=>{
   console.error(error);$('loadState').classList.add('error');$('loadState').replaceChildren();
-  const text=document.createElement('p');text.textContent=`无法准备模拟器：${error.message}。请通过 npm start 的本地地址打开。`;
+  const text=document.createElement('p');text.textContent=error.name==='AbortError'?'地图资源加载超时，请检查网络后重试。':`无法准备模拟器：${error.message}。请重新加载页面。`;
   const retry=document.createElement('button');retry.textContent='重新加载';retry.onclick=()=>location.reload();$('loadState').append(text,retry);
 });

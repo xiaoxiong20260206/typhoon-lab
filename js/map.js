@@ -1,6 +1,7 @@
-import {BOUNDS,PLACES} from './geo.js?v=8e5a5caa83d4';
-import {clamp,describe,weatherAt} from './rules.js?v=8e5a5caa83d4';
-import {WeatherRenderer} from './weather.js?v=8e5a5caa83d4';
+import {BOUNDS,PLACES} from './geo.js?v=b6f27a4de584';
+import {clamp,describe,weatherAt} from './rules.js?v=b6f27a4de584';
+import {WeatherRenderer} from './weather.js?v=b6f27a4de584';
+import {roundRect} from './compat.js?v=b6f27a4de584';
 
 export class PacificMap{
   constructor(canvas,polygons,isLand){
@@ -16,7 +17,7 @@ export class PacificMap{
   project(lon,lat){return [this.ox+(lon-BOUNDS.west)*this.scale*this.cos,this.oy+(BOUNDS.north-lat)*this.scale];}
   unproject(x,y){return [BOUNDS.west+(x-this.ox)/(this.scale*this.cos),BOUNDS.north-(y-this.oy)/this.scale];}
   resize(){
-    const width=this.canvas.clientWidth,height=this.canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+    const width=this.canvas.clientWidth,height=this.canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,this.lightweight?1.5:2);
     if(width===this.width&&height===this.height&&dpr===this.dpr)return;
     this.width=width;this.height=height;this.dpr=dpr;
     for(const c of [this.canvas,this.base]){c.width=this.width*this.dpr;c.height=this.height*this.dpr;}
@@ -78,7 +79,7 @@ export class PacificMap{
     }
     ctx.restore();
   }
-  clipRegion(ctx){const [x,y]=this.project(BOUNDS.west,BOUNDS.north);ctx.beginPath();ctx.roundRect(x,y,this.spanLon*this.scale*this.cos,this.spanLat*this.scale,18);ctx.clip();}
+  clipRegion(ctx){const [x,y]=this.project(BOUNDS.west,BOUNDS.north);ctx.beginPath();roundRect(ctx,x,y,this.spanLon*this.scale*this.cos,this.spanLat*this.scale,18);ctx.clip();}
   drawCold(ctx){
     const lat=40-this.run.env.cold*.075,p=this.project(BOUNDS.west,lat),right=this.project(BOUNDS.east,lat);
     const g=ctx.createLinearGradient(0,Math.max(0,p[1]-130),0,p[1]+45);g.addColorStop(0,'#8897b00f');g.addColorStop(1,'#8897b000');

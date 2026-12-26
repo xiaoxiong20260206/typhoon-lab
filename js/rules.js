@@ -1,3 +1,4 @@
+import {lastIndexMatching} from './compat.js?v=b6f27a4de584';
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const INTENSITIES=Object.freeze([
   {min:0,name:'热带扰动',code:'INVEST',color:'#9baba5'},
@@ -11,10 +12,10 @@ export const INTENSITIES=Object.freeze([
 ]);
 export const THRESHOLDS=Object.freeze({7:13.9,10:24.5,12:32.7});
 const BEAUFORT=[0,0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8,24.5,28.5,32.7,37,41.5,46.2,51,56.1,61.3];
-export function beaufort(wind){return Number.isFinite(wind)?BEAUFORT.findLastIndex(v=>wind>=v):Infinity;}
+export function beaufort(wind){return Number.isFinite(wind)?lastIndexMatching(BEAUFORT,v=>wind>=v):Infinity;}
 export function formatWind(wind,infinite=false){return infinite||!Number.isFinite(wind)?'∞':Number(wind).toFixed(1);}
 export function effectiveWind(s){return s?.infinite?75:(Number.isFinite(s?.wind)?s.wind:75);}
-export function classify(wind){return INTENSITIES.findLast(c=>wind>=c.min)||INTENSITIES[0];}
+export function classify(wind){return INTENSITIES[lastIndexMatching(INTENSITIES,c=>wind>=c.min)]||INTENSITIES[0];}
 export function windRings(s){const wind=effectiveWind(s);return s.status==='dissipated'?[]:[7,10,12].filter(n=>wind>=THRESHOLDS[n]);}
 export function asymmetry(angle,s){return 1+0.13*Math.sin(angle+0.8)+0.055*Math.cos(angle*2+(s.lat||0)/20);}
 export function eyeRadius(s){return (24+30*(1-clamp(effectiveWind(s)/65,0,1)))*s.size;}

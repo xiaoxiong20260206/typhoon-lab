@@ -1,4 +1,5 @@
-import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=8e5a5caa83d4';
+import {clamp,weatherAt,radiusAt,windRings,describe,displayName} from './rules.js?v=b6f27a4de584';
+import {roundRect} from './compat.js?v=b6f27a4de584';
 
 const TAU=Math.PI*2;
 function random(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
@@ -136,7 +137,7 @@ export class WeatherRenderer{
     ctx.font='500 12px "PingFang SC",sans-serif';
     const label=`${name} · ${c.name}`,w=ctx.measureText(label).width;
     const lx=clamp(x+19,8,map.width-w-19),ly=clamp(y-18,18,map.height-35);
-    ctx.fillStyle='#12262deb';ctx.beginPath();ctx.roundRect(lx-7,ly-16,w+14,25,4);ctx.fill();
+    ctx.fillStyle='#12262deb';ctx.beginPath();roundRect(ctx,lx-7,ly-16,w+14,25,4);ctx.fill();
     ctx.fillStyle=c.color;ctx.fillText(label,lx,ly+1);ctx.restore();
   }
 }
