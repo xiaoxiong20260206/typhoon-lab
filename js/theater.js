@@ -1,8 +1,8 @@
-import {model} from './world.js?v=8f61fd2ce25a';
-import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=8f61fd2ce25a';
-import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=8f61fd2ce25a';
-import {PLACES} from './geo.js?v=8f61fd2ce25a';
-import {StormGame} from './game.js?v=8f61fd2ce25a';
+import {model} from './world.js?v=b55dcb9a169f';
+import {clamp,describe,displayName,radiusAt,windRings} from './rules.js?v=b55dcb9a169f';
+import {surfacePoint,geographicPoint,cloudProfile,cloudDetail,GLOBE_RADIUS} from './scene-math.js?v=b55dcb9a169f';
+import {PLACES} from './geo.js?v=b55dcb9a169f';
+import {StormGame} from './game.js?v=b55dcb9a169f';
 
 const TAU=Math.PI*2;
 const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -12,7 +12,7 @@ const disposeGroup=group=>{group.traverse(o=>{o.geometry?.dispose();if(o.materia
 export class StormTheater{
   constructor(canvas,map,polygons,onFallback){
     const T=window.THREE;if(!T)throw Error('3D 引擎未加载');this.T=T;this.canvas=canvas;this.map=map;this.onFallback=onFallback;
-    this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    this.renderer=new T.WebGLRenderer({canvas,antialias:!map.lightweight,alpha:false,powerPreference:map.lightweight?'low-power':'high-performance'});
     this.renderer.setClearColor('#061321');this.renderer.outputEncoding=T.sRGBEncoding;
     this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.08;
     this.scene=new T.Scene();this.scene.fog=new T.FogExp2('#061321',.0018);
@@ -20,7 +20,7 @@ export class StormTheater{
     this.scene.add(new T.HemisphereLight('#d5efff','#0a2940',.80));
     const sun=new T.DirectionalLight('#fff0d2',2.05);sun.position.set(-62,54,-48);this.scene.add(sun);
     const rim=new T.DirectionalLight('#54b7ff',.55);rim.position.set(60,-15,42);this.scene.add(rim);
-    this.active=true;this.mode='overview';this.quality='auto';this.ratio=Math.min(devicePixelRatio,1.6);this.distance=1;this.yaw=0;this.pitch=.18;this.dirty=true;this.visualTime=0;this.frameCount=0;
+    this.active=true;this.mode='overview';this.quality=map.lightweight?'low':'auto';this.ratio=map.lightweight?1:Math.min(devicePixelRatio,1.6);this.distance=1;this.yaw=0;this.pitch=.18;this.dirty=true;this.visualTime=0;this.frameCount=0;
     this.storms=new Map();this.overlays=new T.Group();this.scene.add(this.overlays);
     this.lines=new Map();this.cloudBuilds=0;this.overlayAllocations=0;this.labelPasses=0;this.labelClock=0;this.introAge=0;this.cameraGoal=new T.Vector3();
     this.raycaster=new T.Raycaster();this.pointer=new T.Vector2();this.buildWorld(polygons);
@@ -41,14 +41,14 @@ export class StormTheater{
   }
   buildWorld(polygons){
     const T=this.T;
-    const canvas=document.createElement('canvas');canvas.width=4096;canvas.height=2048;const ctx=canvas.getContext('2d');
+    const canvas=document.createElement('canvas');canvas.width=this.map.lightweight?2048:4096;canvas.height=canvas.width/2;const ctx=canvas.getContext('2d');
     ctx.fillStyle='#3f8b52';ctx.beginPath();
     for(const rings of polygons)for(const ring of rings){
       ring.forEach(([lon,lat],index)=>{const x=(lon+180)/360*canvas.width,y=(90-lat)/180*canvas.height;index?ctx.lineTo(x,y):ctx.moveTo(x,y);});
     }
     ctx.closePath();ctx.fill('evenodd');ctx.strokeStyle='#b9e3c2';ctx.lineWidth=2.2;ctx.stroke();
     const texture=new T.CanvasTexture(canvas);texture.encoding=T.sRGBEncoding;texture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
-    this.prepareTerrainDetail=()=>{
+    if(!this.map.lightweight)this.prepareTerrainDetail=()=>{
       if(this.failed)return;
       const image=this.map.models.relief?new Image():null;
       let painted=false,loaded=false,index=0;

@@ -1,5 +1,5 @@
-import {clamp} from './rules.js?v=8f61fd2ce25a';
-import {makeLandTest} from './geo.js?v=8f61fd2ce25a';
+import {clamp} from './rules.js?v=b55dcb9a169f';
+import {makeLandTest} from './geo.js?v=b55dcb9a169f';
 
 export const DEMO_END=48;
 export const DEMO_ROUTE=[
@@ -177,6 +177,7 @@ export function bindJapanDemo(polygons,{onOpen,onTokyo,sourceIds}){
   const element=id=>document.getElementById(id);
   const dialog=element('japanDemo'),slider=element('japanDemoHour'),play=element('japanDemoPlay');
   const note=element('japanDemoPhase'),clock=element('japanDemoTime'),tokyo=element('japanDemoTokyo');
+  const notice=element('japanDemoNotice'),description=notice.textContent;
   let draw;
   const rows=JAPAN_SITES.map(([name])=>{
     const row=document.createElement('li'), value=document.createElement('strong');
@@ -212,6 +213,7 @@ export function bindJapanDemo(polygons,{onOpen,onTokyo,sourceIds}){
   };
   const open=(time=0)=>{
     onOpen();
+    notice.textContent=description;
     pause();hour=clamp(time,0,DEMO_END);
     draw??=mapRenderer(element('japanDemoMap'),polygons,scenario);
     if(!dialog.open)dialog.showModal();
@@ -230,9 +232,10 @@ export function bindJapanDemo(polygons,{onOpen,onTokyo,sourceIds}){
   slider.oninput=()=>{pause();hour=Number(slider.value);render();};
   tokyo.onclick=async()=>{
     pause();render();tokyo.disabled=true;
+    notice.textContent='正在准备东京湾 3D 近景…';
     try{
-      if(await onTokyo(hour,()=>dialog.close(),scenario))return;
-      if(dialog.open)element('japanDemoNotice').textContent='当前设备无法开启 3D 近景，仍可观看全域演示。';
+      if(await onTokyo(hour,()=>dialog.close(),scenario)){notice.textContent=description;return;}
+      if(dialog.open)notice.textContent='3D 近景未能加载，可再点一次重试，或继续观看二维全域演示。';
     }finally{tokyo.disabled=false;}
   };
   return {open};

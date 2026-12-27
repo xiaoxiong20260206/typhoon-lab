@@ -1,17 +1,18 @@
-import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=8f61fd2ce25a';
-import {sourceLabel,sourceNote} from './provenance.js?v=8f61fd2ce25a';
+import {describe,beaufort,displayName,summaryName,formatWind} from './rules.js?v=b55dcb9a169f';
+import {sourceLabel,sourceNote} from './provenance.js?v=b55dcb9a169f';
 
 // Reuse the original controls: one ID, one handler and one simulation frame.
 export function initShell({select}){
   if(new URLSearchParams(location.search).get('layout')==='classic')return {update(){},close(){}};
   const $=id=>document.getElementById(id),drawer=$('workspaceDrawer'),body=$('drawerBody');
   document.body.classList.add('immersive');
-  const siteQuick=$('siteQuick'),fictional=$('fictionalScenarios');
+  const actions=$('sceneActions'),siteQuick=$('siteQuick'),fictional=$('fictionalScenarios');
+  siteQuick.addEventListener('toggle',()=>actions.classList.toggle('site-menu-open',siteQuick.open));
   const fictionLabel=document.createElement('h3');fictionLabel.textContent='虚构演示 · 非实况';
   fictional.append(fictionLabel,$('cityDemoButton'),$('japanDemoButton'));
   siteQuick.addEventListener('click',event=>{
     if(event.target.closest('a,button')){
-      siteQuick.open=false;siteQuick.querySelector('summary').focus();
+      siteQuick.open=false;siteQuick.querySelector('summary').focus({preventScroll:true});
     }
   },true);
   siteQuick.addEventListener('keydown',event=>{
@@ -44,7 +45,7 @@ export function initShell({select}){
   // Close before another native dialog or map action is opened.
   for(const id of ['createButton','namesButton','cinemaButton'])$(id).addEventListener('click',close);
   $('namesDialog').addEventListener('close',()=>$('displayButton').focus());
-  const actions=$('sceneActions');actions.prepend($('forgeButton'));document.querySelector('.sound-controls').prepend($('soundButton'));
+  actions.prepend($('forgeButton'));document.querySelector('.sound-controls').prepend($('soundButton'));
   const cinemaHome=$('cinemaButton').parentElement;
   document.addEventListener('lab:cinema-change',()=>{(document.body.classList.contains('cinema')?actions:cinemaHome).append($('cinemaButton'));});
   $('forgeButton').textContent='＋ 创造台风';

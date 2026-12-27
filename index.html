@@ -6,25 +6,25 @@
   <meta name="theme-color" content="#122329">
   <meta name="description" content="在西北太平洋创造一场风暴，探索从热带扰动到台风、登陆或温带变性的完整生命周期。科普模拟，非天气预报。">
   <title>风暴实验室 · 西北太平洋台风模拟器</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/base.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/layout.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/compact.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/forge.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/theater.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/immersive.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/library.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/polish.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/japan-demo.css?v=8f61fd2ce25a">
-  <link rel="stylesheet" href="styles/workflows.css?v=8f61fd2ce25a">
-  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=8f61fd2ce25a">
-  <script type="module" src="js/app.js?v=8f61fd2ce25a"></script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/base.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/layout.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/compact.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/forge.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/theater.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/immersive.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/library.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/polish.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/japan-demo.css?v=b55dcb9a169f">
+  <link rel="stylesheet" href="styles/workflows.css?v=b55dcb9a169f">
+  <link rel="preload" as="fetch" crossorigin href="assets/names.json?v=b55dcb9a169f">
+  <script type="module" src="js/app.js?v=b55dcb9a169f"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=8f61fd2ce25a" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
+    <a class="brand" href="./" aria-label="风暴实验室首页"><img src="favicon.svg?v=b55dcb9a169f" alt="" width="38" height="38"><div><h1>风暴实验室<span>TYPHOON LAB</span></h1><p>每一场风暴，都有它的轨迹。</p></div></a>
     <div class="region-tag"><span class="live-dot"></span>西北太平洋<span class="divider">/</span>WESTERN NORTH PACIFIC</div>
-    <nav><span id="buildTag" class="build-tag">v7.21.1</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
+    <nav><span id="buildTag" class="build-tag">v7.21.2</span><button id="experimentButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">实验</button><button id="displayButton" class="immersive-only" aria-controls="workspaceDrawer" aria-expanded="false">显示</button><a href="guide.html">说明 ↗</a><button id="namesButton" class="text-button">命名表 <span>140</span></button></nav>
   </header>
 
   <main class="workspace">
@@ -106,6 +106,11 @@
           <div class="site-quick-links">
             <a href="#gameHud" id="chooseSite">地图选点 ↗</a>
             <a href="#overlapDialog" id="mapOverlap">叠加推荐 ↗</a>
+            <div class="historical-scenarios">
+              <h3>历史过境 · 3D 观测</h3>
+              <button type="button" data-site-example="japan">东京湾 · 海贝思 ↗</button>
+              <button type="button" data-site-example="shanghai">上海 · 贝碧嘉 ↗</button>
+            </div>
             <div id="fictionalScenarios"></div>
           </div>
         </details>
@@ -214,6 +219,12 @@
     <div class="timeline-tip"><span class="keycap">空格</span>播放 / 暂停<small>← → 逐小时回放</small></div>
   </footer>
   <div id="toast" role="status" aria-live="polite"></div>
+  <section id="siteFeedback" aria-label="情景加载" hidden>
+    <p id="siteFeedbackText" role="status"></p>
+    <button id="siteRetry" type="button" hidden>重试</button>
+    <button id="site2DExample" type="button" hidden>看日本二维情景</button>
+    <button id="siteDismiss" type="button">关闭</button>
+  </section>
   <dialog id="workspaceDrawer" aria-labelledby="drawerTitle"><div class="drawer-heading"><h2 id="drawerTitle">实验</h2><button id="drawerClose" aria-label="关闭面板">×</button></div><div id="drawerBody"></div></dialog>
   <dialog id="japanDemo" aria-labelledby="japanDemoTitle">
     <form method="dialog" class="dialog-heading">

@@ -1,7 +1,7 @@
-import {BOUNDS,PLACES} from './geo.js?v=8f61fd2ce25a';
-import {clamp,describe,weatherAt} from './rules.js?v=8f61fd2ce25a';
-import {WeatherRenderer} from './weather.js?v=8f61fd2ce25a';
-import {roundRect} from './compat.js?v=8f61fd2ce25a';
+import {BOUNDS,PLACES} from './geo.js?v=b55dcb9a169f';
+import {clamp,describe,weatherAt} from './rules.js?v=b55dcb9a169f';
+import {WeatherRenderer} from './weather.js?v=b55dcb9a169f';
+import {roundRect} from './compat.js?v=b55dcb9a169f';
 
 export class PacificMap{
   constructor(canvas,polygons,isLand){

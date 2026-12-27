@@ -1,19 +1,19 @@
-import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=8f61fd2ce25a';
-import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=8f61fd2ce25a';
-import {makeLandTest} from './geo.js?v=8f61fd2ce25a';
-import {experimentNames,localizeNames} from './names.js?v=8f61fd2ce25a';
-import {PacificMap} from './map.js?v=8f61fd2ce25a';
-import {$,updatePanels,renderNames,toast} from './panels.js?v=8f61fd2ce25a';
-import {bindForge} from './forge.js?v=8f61fd2ce25a';
-import {bindStormLibrary} from './library.js?v=8f61fd2ce25a';
-import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=8f61fd2ce25a';
-import {initShell} from './shell.js?v=8f61fd2ce25a';
-import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession,mergeSessionChanges} from './history.js?v=8f61fd2ce25a';
-import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=8f61fd2ce25a';
-import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=8f61fd2ce25a';
-import {makeCityDemo} from './collapse.js?v=8f61fd2ce25a';
-import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=8f61fd2ce25a';
-import {fetchWithin,lastIndexMatching} from './compat.js?v=8f61fd2ce25a';
+import {simulate,DEFAULT_ENV,SCENARIOS} from './model.js?v=b55dcb9a169f';
+import {summaryName,displayName,asymmetry,formatWind} from './rules.js?v=b55dcb9a169f';
+import {makeLandTest} from './geo.js?v=b55dcb9a169f';
+import {experimentNames,localizeNames} from './names.js?v=b55dcb9a169f';
+import {PacificMap} from './map.js?v=b55dcb9a169f';
+import {$,updatePanels,renderNames,toast} from './panels.js?v=b55dcb9a169f';
+import {bindForge} from './forge.js?v=b55dcb9a169f';
+import {bindStormLibrary} from './library.js?v=b55dcb9a169f';
+import {StormSound,audioPreference,SOUND_BEDS,SOUND_SPOTS} from './sound.js?v=b55dcb9a169f';
+import {initShell} from './shell.js?v=b55dcb9a169f';
+import {loadSession,saveSession,storageAvailable,serializeSession,mergeSession,mergeSessionChanges} from './history.js?v=b55dcb9a169f';
+import {cleanCustomName,isCustomNameTaken,nextCustomName} from './naming.js?v=b55dcb9a169f';
+import {bindJapanDemo,japanRenderStorm,JAPAN_SITES,DEMO_END} from './japan-demo.js?v=b55dcb9a169f';
+import {makeCityDemo} from './collapse.js?v=b55dcb9a169f';
+import {sourceLabel,SOURCE_TYPES} from './provenance.js?v=b55dcb9a169f';
+import {fetchWithin,lastIndexMatching} from './compat.js?v=b55dcb9a169f';
 
 const savedSession=loadSession();
 let storageReady=storageAvailable();
@@ -90,8 +90,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tablet=/iPad/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
 const touchDevice=tablet||/iPhone|iPod|Android/.test(navigator.userAgent)||matchMedia('(pointer: coarse)').matches;
 const asset=path=>assetVersion?path+'?v='+encodeURIComponent(assetVersion):path;
-function get(path){
-  return fetchWithin(asset(path),60000,async response=>{
+function get(path,timeout=60000){
+  return fetchWithin(asset(path),timeout,async response=>{
   if(!response.ok)throw Object.assign(Error(path+' 加载失败：'+response.status),{status:response.status});
   return response.json();
   });
@@ -178,38 +178,38 @@ async function restoreOfficial({roster,restoreHour,firstHour}){
   applySeeds();restoreSelectedSource(selected);rebuild();
   if(restored.some(result=>result.status==='rejected'))toast('部分历史轨迹未能加载；原选择已保留，可重新打开页面重试。');
 }
-let theaterAssets,theaterInit;
+let theaterInit;
 function loadTheaterAssets(){
-  return theaterAssets??=Promise.all([
-    import('./theater.js?v=8f61fd2ce25a'),
-    get('assets/models.json').catch(()=>({})),
-    touchDevice?get('assets/land.json').then(data=>data.polygons):Promise.resolve(map.polygons),
+  return Promise.all([
+    import('./theater.js?v=b55dcb9a169f'),
+    get('assets/models.json',touchDevice?5500:60000).catch(()=>({})),
     new Promise((resolve,reject)=>{
       if(window.THREE){resolve();return;}
       const script=document.createElement('script');
       script.async=true;script.fetchPriority='low';
       const timer=setTimeout(()=>{script.remove();reject(Error('3D 引擎加载超时'));},45000);
       script.onload=()=>{clearTimeout(timer);resolve();};
-      script.onerror=()=>{clearTimeout(timer);reject(Error('3D 引擎未加载'));};
+      script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('3D 引擎未加载'));};
       script.src=asset('assets/vendor/three.min.js');
       document.head.append(script);
     })
   ]);
 }
-function initTheater(assets3D=loadTheaterAssets()){
-  return theaterInit??=createTheater(assets3D);
+function initTheater(activate=true){
+  return theaterInit??=createTheater(loadTheaterAssets(),activate).finally(()=>{if(!theater)theaterInit=null;});
 }
-async function createTheater(assets3D){
+async function createTheater(assets3D,activate){
   try{
-    const [{StormTheater},models,polygons]=await assets3D;
+    const [{StormTheater},models]=await assets3D;
     Object.assign(map.models,models);
-    theater=new StormTheater($('sceneCanvas'),map,polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
-    if(touchDevice){$('quality').value='low';theater.setQuality('low');}
+    theater=new StormTheater($('sceneCanvas'),map,map.polygons,message=>{set3D(false);$('renderToggle').disabled=true;toast(message);});
+    if(touchDevice)$('quality').value='low';
+    $('renderToggle').disabled=false;
     theater.game.sound=sound;
-    theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(true);
+    theater.onGameMessage=message=>updateGameHud(message);map.onDraw=()=>theater.sync();set3D(activate);
     get('assets/city-detail.json').then(detail=>{map.models.city=detail;}).catch(()=>{});
   }
-  catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 不可用';toast('当前设备无法启用 3D，二维模拟器仍可完整使用。');}
+  catch(error){console.warn('3D unavailable:',error.message);set3D(false);$('renderToggle').disabled=true;$('renderToggle').textContent='二维 · 3D 未就绪';toast('3D 未能加载，可从情景入口重试；二维模拟仍可使用。');}
 }
 function set3D(active){
   map.render3D=active;
@@ -458,7 +458,10 @@ function bind(){
   });
   document.addEventListener('lab:panel-open',refresh);
   forge=bindForge({create:createAt,onOpen:()=>{state.playing=false;setCreating(false);updatePlayback();return {scenario:state.scenario,env:state.env,hour:state.hour,history:state.history,nextName:nextCustomName(state.history)};},onPick:()=>{setCreating(true);if(theater?.active)theater.setMode('overview');$(theater?.active?'sceneCanvas':'mapCanvas').focus();}});
-  $('renderToggle').addEventListener('click',async()=>{if(!theater)await initTheater();else set3D(!theater.active);});
+  $('renderToggle').addEventListener('click',async()=>{
+    if(theater)set3D(!theater.active);
+    else{await initTheater();if(theater&&!theater.failed&&!theater.active)set3D(true);}
+  });
   document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{theater?.setMode(button.dataset.view);document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});sound.cue();updatePlayback();}));
   if(!document.body.classList.contains('immersive'))$('forgeButton').after($('gameButton'));
   const scenes={
@@ -468,17 +471,35 @@ function bind(){
   let siteRequest=0;
   let returnToJapan2D=false;
   let returnToCity2D=false;
+  const feedback=$('siteFeedback'),message=$('siteFeedbackText'),retry=$('siteRetry');
+  function hideSiteFeedback(){feedback.hidden=true;retry.onclick=null;}
+  async function requestSite(label,action){
+    const request=++siteRequest;
+    feedback.hidden=false;retry.hidden=true;retry.onclick=null;$('site2DExample').hidden=true;
+    message.textContent=`正在准备${label}…`;
+    try{
+      await action(()=>request===siteRequest);
+      if(request===siteRequest)hideSiteFeedback();
+    }catch(error){
+      if(request!==siteRequest)return;
+      message.textContent=error.message;$('site2DExample').hidden=false;
+      retry.hidden=false;retry.onclick=()=>requestSite(label,action);
+    }
+  }
+  $('siteDismiss').onclick=()=>{siteRequest++;hideSiteFeedback();};
+  function ensureScene(){
+    const verify=()=>{if(!theater||theater.failed)throw Error('三维现场未能开启。可重试，或查看日本二维情景。');};
+    if(!theater)return initTheater(false).then(verify);
+    verify();
+  }
   const japanDemo=bindJapanDemo(map.polygons,{
     sourceIds:map.landSourceIds,
-    onOpen:()=>{shell.close();state.playing=false;setCreating(false);updatePlayback();},
+    onOpen:()=>{siteRequest++;hideSiteFeedback();shell.close();state.playing=false;setCreating(false);updatePlayback();},
     onTokyo:async(hour,close,scenario)=>{
-      const was3D=map.render3D;
-      if(!theater)await initTheater();
+      const request=++siteRequest,was3D=map.render3D;
+      if(!theater)await initTheater(false);
       if(!theater||theater.failed)return false;
-      if(!$('japanDemo').open){
-        if(!was3D&&theater.active)set3D(false);
-        return false;
-      }
+      if(request!==siteRequest||!$('japanDemo').open)return false;
       if(!theater.active)set3D(true);
       const [,lon,lat]=JAPAN_SITES.find(([name])=>name==='东京湾');
       const frames=Array.from({length:DEMO_END+1},(_,time)=>({storms:[japanRenderStorm(time)]}));
@@ -491,7 +512,9 @@ function bind(){
       return true;
     }
   });
+  $('site2DExample').onclick=()=>japanDemo.open();
   const leaveSite=()=>{
+    siteRequest++;hideSiteFeedback();
     if(!theater?.game.active)return;
     const {site,hour}=theater.game;
     theater.exitGame();
@@ -500,29 +523,32 @@ function bind(){
       japanDemo.open(hour);
     }else if(site.cityDemo&&returnToCity2D&&theater.active)set3D(false);
   };
-  async function openSite(example=null,point=null){
-    const request=++siteRequest;
-    let official;
-    if(example){
-      try{official=await loadOfficial(scenes[example][0]);}catch{return toast('台风资料加载失败，请重新选择');}
-      if(request!==siteRequest||!theater?.game.active)return;
-      if(!official)return toast('未找到这场历史台风');
-    }
-    if(!theater)await initTheater();
-    if(!theater||theater.failed)return toast('当前设备无法启用三维现场');
-    if(!theater.active)set3D(true);
-    let frames=run.frames,storm=map.frame.storms.find(s=>s.id===state.selected)||map.frame.storms[0]||
-      frames.at(-1).storms.find(s=>state.visibleStorms.has(s.sourceId));
-    if(example){
-      const [,lon,lat,year]=scenes[example];
-      frames=simulate({seeds:[{kind:'official',official,sourceId:'official:'+official.id}],isLand}).frames;
-      storm=frames[0].storms[0];point={lon,lat,year};
-    }
-    if(!storm)return toast('当前时刻没有展示系统');
-    map.pickSite=null;
-    theater.enterGame({frames,storm,ids:example?new Set([storm.sourceId]):new Set(state.visibleStorms),
-      point,example,hour:point?.hour??state.hour});
+  function openSite(example=null,point=null){
+    return requestSite(example?'历史过境情景':point?'定点观测':'现场观测',async current=>{
+      let official;
+      if(example){
+        try{official=await loadOfficial(scenes[example][0]);}catch{throw Error('历史台风资料暂未加载，请重试。');}
+        if(!current())return;
+        if(!official)throw Error('未找到这场历史台风。');
+      }
+      const loading=ensureScene();if(loading)await loading;
+      if(!current())return;
+      if(!theater.active)set3D(true);
+      let frames=run.frames,storm=map.frame.storms.find(s=>s.id===state.selected)||map.frame.storms[0]||
+        frames.at(-1).storms.find(s=>state.visibleStorms.has(s.sourceId));
+      let destination=point;
+      if(example){
+        const [,lon,lat,year]=scenes[example];
+        frames=simulate({seeds:[{kind:'official',official,sourceId:'official:'+official.id}],isLand}).frames;
+        storm=frames[0].storms[0];destination={lon,lat,year};
+      }
+      if(!storm)return toast('当前时刻没有展示系统');
+      map.pickSite=null;
+      theater.enterGame({frames,storm,ids:example?new Set([storm.sourceId]):new Set(state.visibleStorms),
+        point:destination,example,hour:destination?.hour??state.hour});
+    });
   }
+  document.querySelectorAll('[data-site-example]').forEach(button=>button.onclick=()=>openSite(button.dataset.siteExample));
   for(const id of Object.keys(scenes)){
     $(id).textContent='单场 · '+$(id).textContent;
     $(id).onclick=()=>openSite(id);
@@ -540,18 +566,19 @@ function bind(){
   $('gameButton').onclick=()=>openSite();
   const dialog=$('overlapDialog'),list=$('hotspots'),status=$('scanStatus');
   document.body.append(dialog);
-  $('cityDemoButton').onclick=$('overlapCityDemo').onclick=async()=>{
-    const request=++siteRequest,was3D=map.render3D;
+  $('cityDemoButton').onclick=$('overlapCityDemo').onclick=()=>{
+    const was3D=map.render3D;
     shell.close();
     if(dialog.open)dialog.close();
-    if(!theater)await initTheater();
-    if(request!==siteRequest)return;
-    if(!theater||theater.failed)return toast('当前设备无法启用全城 3D 场景');
-    if(!theater.active)set3D(true);
-    returnToCity2D=!was3D;
-    map.pickSite=null;
-    setCreating(false);
-    theater.enterGame(makeCityDemo());
+    return requestSite('东京湾十二场情景',async current=>{
+      const loading=ensureScene();if(loading)await loading;
+      if(!current())return;
+      if(!theater.active)set3D(true);
+      returnToCity2D=!was3D;
+      map.pickSite=null;
+      setCreating(false);
+      theater.enterGame(makeCityDemo());
+    });
   };
   let scan=0;
   dialog.onclose=()=>scan++;
@@ -566,7 +593,7 @@ function bind(){
     if(ids.size<2){status.textContent='请在地图展示中勾选至少两场台风。';return;}
     status.textContent='正在逐小时比较城市与海岛…';
     try{
-      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=8f61fd2ce25a');
+      const {stations,observe,bestWindow,compareSites}=await import('./game.js?v=b55dcb9a169f');
       const boards={score:[],wind:[],count:[],impact:[],city:[]},storm=frames.at(-1).storms.find(s=>ids.has(s.sourceId));
       let tick=performance.now();
       for(const point of stations){

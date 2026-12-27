@@ -1,4 +1,4 @@
-import {clamp} from './rules.js?v=8f61fd2ce25a';
+import {clamp} from './rules.js?v=b55dcb9a169f';
 
 export function replayOfficial(storm,hour,record){
   const elapsed=hour-storm.bornAt,points=storm.official.points;

@@ -1,7 +1,7 @@
-import {$} from './panels.js?v=8f61fd2ce25a';
-import {describe,displayName} from './rules.js?v=8f61fd2ce25a';
-import {cleanCustomName} from './naming.js?v=8f61fd2ce25a';
-import {sourceLabel,sourceNote} from './provenance.js?v=8f61fd2ce25a';
+import {$} from './panels.js?v=b55dcb9a169f';
+import {describe,displayName} from './rules.js?v=b55dcb9a169f';
+import {cleanCustomName} from './naming.js?v=b55dcb9a169f';
+import {sourceLabel,sourceNote} from './provenance.js?v=b55dcb9a169f';
 
 const stormLabel=storm=>displayName(storm);
 
